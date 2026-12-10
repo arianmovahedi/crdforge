@@ -274,13 +274,10 @@ impl App {
 
 /// Free-function twin of [`App::expand_set_branches`]'s walk (avoids split
 /// borrows on App): expands every object/array branch that holds data.
-fn expand_rec(
-    dir: &Directive,
-    path: &mut Vec<Seg>,
-    values: &J,
-    expanded: &mut HashSet<String>,
-) {
-    let Some(v) = value_at(values, path) else { return };
+fn expand_rec(dir: &Directive, path: &mut Vec<Seg>, values: &J, expanded: &mut HashSet<String>) {
+    let Some(v) = value_at(values, path) else {
+        return;
+    };
     let has_data = v.as_object().map(|o| !o.is_empty()).unwrap_or(false)
         || v.as_array().map(|a| !a.is_empty()).unwrap_or(false);
     if !has_data {
@@ -341,11 +338,8 @@ fn walk(
     // flagged by the generate-time validation instead of a constant red `!`.
     // Fields with a documented default are filled by the API server — no
     // marker for those either.
-    let required_missing = dir.required
-        && !expandable
-        && dir.default.is_none()
-        && is_null
-        && parent_active;
+    let required_missing =
+        dir.required && !expandable && dir.default.is_none() && is_null && parent_active;
 
     rows.push(Row {
         path: path.clone(),
@@ -373,7 +367,10 @@ fn walk(
                 path.pop();
             }
         }
-        FieldKind::Array { item, item_description } => {
+        FieldKind::Array {
+            item,
+            item_description,
+        } => {
             let n = v.and_then(J::as_array).map(|a| a.len()).unwrap_or(0);
             if item.object_children().is_some() {
                 for i in 0..n {
@@ -502,7 +499,9 @@ fn set_rec(cur: &mut J, path: &[Seg], v: J) {
 }
 
 fn remove_rec(cur: &mut J, path: &[Seg]) {
-    let Some((seg, rest)) = path.split_first() else { return };
+    let Some((seg, rest)) = path.split_first() else {
+        return;
+    };
     if rest.is_empty() {
         match seg {
             Seg::Key(k) => {
@@ -595,9 +594,7 @@ fn prune_dir(dir: &Directive, v: &mut J) {
                     prune_dir(c, cv);
                 }
             }
-            obj.retain(|_, cv| {
-                !(cv.as_object().map(|o| o.is_empty()).unwrap_or(false))
-            });
+            obj.retain(|_, cv| !(cv.as_object().map(|o| o.is_empty()).unwrap_or(false)));
         }
         FieldKind::Array { item, .. } => {
             let Some(arr) = v.as_array_mut() else { return };
@@ -609,15 +606,11 @@ fn prune_dir(dir: &Directive, v: &mut J) {
                                 prune_dir(c, cv);
                             }
                         }
-                        o.retain(|_, cv| {
-                            !(cv.as_object().map(|o| o.is_empty()).unwrap_or(false))
-                        });
+                        o.retain(|_, cv| !(cv.as_object().map(|o| o.is_empty()).unwrap_or(false)));
                     }
                 }
             }
-            arr.retain(|it| {
-                !(it.as_object().map(|o| o.is_empty()).unwrap_or(false))
-            });
+            arr.retain(|it| !(it.as_object().map(|o| o.is_empty()).unwrap_or(false)));
         }
         _ => {}
     }
@@ -693,7 +686,11 @@ impl App {
                     };
                 }
                 Seg::Idx(i) => {
-                    let FieldKind::Array { item, item_description } = cur.kind else {
+                    let FieldKind::Array {
+                        item,
+                        item_description,
+                    } = cur.kind
+                    else {
                         return None;
                     };
                     cur = DocCursor {
@@ -717,10 +714,13 @@ impl App {
     pub fn open_generate(&mut self) {
         // every open document, queued ones first, joined with `---`
         let (preview, warnings) = emit::render_docs(&self.all_docs(), self.comments);
-        let name = value_at(&self.values, &[Seg::Key("metadata".into()), Seg::Key("name".into())])
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
+        let name = value_at(
+            &self.values,
+            &[Seg::Key("metadata".into()), Seg::Key("name".into())],
+        )
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
         let kind = self
             .crd
             .as_ref()
@@ -796,10 +796,7 @@ impl App {
         let is_cel = matches!(
             self.crd.as_ref().map(|c| c.kind.as_str()),
             Some("ValidatingAdmissionPolicy") | Some("MutatingAdmissionPolicy")
-        ) && matches!(
-            cursor.name.as_str(),
-            "expression" | "messageExpression"
-        );
+        ) && matches!(cursor.name.as_str(), "expression" | "messageExpression");
         let text = |info: String, edit: EditKind| {
             let input = prefill(current, cursor.default);
             let multiline = input.contains('\n');
@@ -885,7 +882,10 @@ impl App {
                 info: "free-form: enter inline YAML, e.g. {key: value}".into(),
                 input: match current {
                     None => String::new(),
-                    Some(v) => serde_yaml::to_string(v).unwrap_or_default().trim_end().to_string(),
+                    Some(v) => serde_yaml::to_string(v)
+                        .unwrap_or_default()
+                        .trim_end()
+                        .to_string(),
                 },
                 cursor: 0,
                 edit: EditKind::FreeForm,
@@ -907,7 +907,10 @@ impl App {
                 Action::Modal(Modal::List(ListModal {
                     title,
                     desc,
-                    info: req_info(cursor.required, &format!("map of {} values", value.type_name())),
+                    info: req_info(
+                        cursor.required,
+                        &format!("map of {} values", value.type_name()),
+                    ),
                     kv: true,
                     items,
                     selected: 0,
@@ -1060,7 +1063,9 @@ impl App {
     /// the section list, within the section otherwise); Enter opens the
     /// selected kind, Esc closes the search.
     fn menu_search_key(&mut self, code: KeyCode) {
-        let Some(mut q) = self.menu_search.clone() else { return };
+        let Some(mut q) = self.menu_search.clone() else {
+            return;
+        };
         match code {
             KeyCode::Esc => {
                 self.menu_search = None;
@@ -1090,8 +1095,7 @@ impl App {
                     return;
                 }
                 // compute the selection while the filter is still active
-                if let Some(MenuEntry::Kind(i)) =
-                    self.menu_entries().into_iter().nth(self.menu_sel)
+                if let Some(MenuEntry::Kind(i)) = self.menu_entries().into_iter().nth(self.menu_sel)
                 {
                     self.menu_search = None;
                     let key = crate::schema::BUNDLED[i].key;
@@ -1321,7 +1325,8 @@ impl App {
                 .map(|o| !o.is_empty())
                 .unwrap_or(false);
             if let (Some(cur), true) = (self.crd.take(), has_values) {
-                self.staged.insert(idx, (cur, std::mem::take(&mut self.values)));
+                self.staged
+                    .insert(idx, (cur, std::mem::take(&mut self.values)));
             }
         }
         self.crd = Some(crd);
@@ -1355,7 +1360,9 @@ impl App {
     // search
 
     fn search_key(&mut self, code: KeyCode) {
-        let Some((query, cursor)) = self.search.as_mut() else { return };
+        let Some((query, cursor)) = self.search.as_mut() else {
+            return;
+        };
         match code {
             KeyCode::Esc => {
                 self.search = None;
@@ -1405,7 +1412,10 @@ impl App {
         let mut hit = None;
         for k in 1..=n {
             let idx = (sel + k) % n;
-            if path_str(&self.rows[idx].path).to_lowercase().contains(&norm) {
+            if path_str(&self.rows[idx].path)
+                .to_lowercase()
+                .contains(&norm)
+            {
                 hit = Some(self.rows[idx].path.clone());
                 break;
             }
@@ -1612,4 +1622,3 @@ impl App {
         }
     }
 }
-

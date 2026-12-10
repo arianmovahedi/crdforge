@@ -97,17 +97,31 @@ pub struct ListModal {
     pub multiline: bool,
 }
 
+/// Byte offset of the `ci`-th char (clamped to the string length).
+fn char_to_byte(s: &str, ci: usize) -> usize {
+    s.char_indices().nth(ci).map(|(b, _)| b).unwrap_or(s.len())
+}
+
+/// Char index of the byte offset `bi` (clamped to the string length).
+fn byte_to_char(s: &str, bi: usize) -> usize {
+    s[..bi.min(s.len())].chars().count()
+}
+
 /// Moves a byte-index cursor up/down one line inside a multi-line input,
 /// keeping the column when the target line is shorter.
+///
+/// The cursor handed in and out counts **chars** (as `split_cursor` in the
+/// renderer does); the line arithmetic runs on bytes.
 fn move_cursor_line(input: &str, cursor: usize, up: bool) -> usize {
-    let before = &input[..cursor.min(input.len())];
+    let c = char_to_byte(input, cursor);
+    let before = &input[..c];
     let line_start = before.rfind('\n').map(|i| i + 1).unwrap_or(0);
-    let col = cursor - line_start;
+    let col = c - line_start;
     let line_end = input[line_start..]
         .find('\n')
         .map(|i| line_start + i)
         .unwrap_or(input.len());
-    if up {
+    let target = if up {
         if line_start == 0 {
             return cursor;
         }
@@ -124,7 +138,8 @@ fn move_cursor_line(input: &str, cursor: usize, up: bool) -> usize {
             .map(|i| next_start + i)
             .unwrap_or(input.len());
         (next_start + col).min(next_end)
-    }
+    };
+    byte_to_char(input, target)
 }
 
 /// Saves the (possibly multi-line) text-editor input as the field value.
@@ -206,7 +221,7 @@ impl App {
         match key.code {
             KeyCode::Esc => (Modal::None, false),
             KeyCode::Enter if m.multiline => {
-                m.input.insert(m.cursor, '\n');
+                m.input.insert(char_to_byte(&m.input, m.cursor), '\n');
                 m.cursor += 1;
                 (Modal::Text(m), false)
             }
@@ -235,14 +250,18 @@ impl App {
             }
             KeyCode::Backspace => {
                 if m.cursor > 0 {
+                    let end = char_to_byte(&m.input, m.cursor);
+                    let start = char_to_byte(&m.input, m.cursor - 1);
+                    m.input.drain(start..end);
                     m.cursor -= 1;
-                    m.input.remove(m.cursor);
                 }
                 (Modal::Text(m), false)
             }
             KeyCode::Delete => {
-                if m.cursor < m.input.len() {
-                    m.input.remove(m.cursor);
+                let start = char_to_byte(&m.input, m.cursor);
+                let end = char_to_byte(&m.input, m.cursor + 1);
+                if end > start {
+                    m.input.drain(start..end);
                 }
                 (Modal::Text(m), false)
             }
@@ -261,14 +280,14 @@ impl App {
                 (Modal::Text(m), false)
             }
             KeyCode::End => {
-                m.cursor = m.input.len();
+                m.cursor = m.input.chars().count();
                 (Modal::Text(m), false)
             }
             KeyCode::Tab if m.cel => {
                 let s = CEL_SNIPPETS[m.snippet % CEL_SNIPPETS.len()];
                 m.snippet += 1;
-                m.input.insert_str(m.cursor, s);
-                m.cursor += s.len();
+                m.input.insert_str(char_to_byte(&m.input, m.cursor), s);
+                m.cursor += s.chars().count();
                 (Modal::Text(m), false)
             }
             // `|` on an empty input enters multi-line (block) mode
@@ -286,7 +305,7 @@ impl App {
                 (Modal::Text(m), false)
             }
             KeyCode::Char(c) => {
-                m.input.insert(m.cursor, c);
+                m.input.insert(char_to_byte(&m.input, m.cursor), c);
                 m.cursor += 1;
                 (Modal::Text(m), false)
             }
@@ -353,7 +372,7 @@ impl App {
                         let (_, v) = m.items[m.selected].clone();
                         m.multiline = v.contains('\n');
                         m.input = v;
-                        m.cursor = m.input.len();
+                        m.cursor = m.input.chars().count();
                         m.stage = ListStage::EditValue(m.selected);
                     }
                     (Modal::List(m), false)
@@ -377,7 +396,7 @@ impl App {
                 }
                 // multi-line input: Enter starts a new line, Tab confirms
                 KeyCode::Enter if m.multiline => {
-                    m.input.insert(m.cursor, '\n');
+                    m.input.insert(char_to_byte(&m.input, m.cursor), '\n');
                     m.cursor += 1;
                     (Modal::List(m), false)
                 }
@@ -426,8 +445,10 @@ impl App {
                 }
                 KeyCode::Backspace => {
                     if m.cursor > 0 {
+                        let end = char_to_byte(&m.input, m.cursor);
+                        let start = char_to_byte(&m.input, m.cursor - 1);
+                        m.input.drain(start..end);
                         m.cursor -= 1;
-                        m.input.remove(m.cursor);
                     }
                     (Modal::List(m), false)
                 }
@@ -478,7 +499,7 @@ impl App {
                     (Modal::List(m), false)
                 }
                 KeyCode::Char(c) => {
-                    m.input.insert(m.cursor, c);
+                    m.input.insert(char_to_byte(&m.input, m.cursor), c);
                     m.cursor += 1;
                     (Modal::List(m), false)
                 }

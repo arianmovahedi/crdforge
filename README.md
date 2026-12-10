@@ -123,7 +123,9 @@ show types, structure and defaults; everything else is fully documented.
    editor for `labels`/`postgresql.parameters`, list editor for arrays, and
    in-tree add/delete for arrays of objects like `env` and
    `externalClusters`). Anything you don't set is simply omitted from the
-   manifest.
+   manifest. Long values — a ConfigMap `data` entry, a script, an env file —
+   can span several lines: type `|` as the very first character of a value
+   and the editor switches to block mode (details below).
 4. **Press `g`** to review the YAML, see required-field warnings, toggle
    documentation comments on or off (`c`), choose the output path, and write
    the file. When editing, the default output is the file you started from.
@@ -146,6 +148,31 @@ them in place so the output order is exactly what the picker shows.
 - **hover** — the tree takes the full width and the documentation floats in
   a popup next to the selected row.
 - **off** — no pane at all; the tree gets the whole screen.
+
+**Multi-line (block) values.** In any value editor — the text modal or the
+map/list editor's value stage — type `|` as the first character and the
+input becomes a scrollable block:
+
+- `Enter` starts a new line (instead of saving), `↑` `↓` move between
+  lines, and **`Tab` saves** the whole block. `Esc` cancels.
+- The value is emitted as a YAML block scalar, so newlines survive the
+  round trip:
+
+  ```yaml
+  data:
+    env.production: |-
+      ADMIN_PASS=ADMIN
+      ADMIN_USERNAME
+  ```
+
+  (a trailing newline switches the marker to `|`).
+- Editing an existing value that already contains newlines reopens
+  directly in block mode; clearing the block with backspaces and pressing
+  `Tab` unsets the field. Tree rows show a `⏎` marker in place of each
+  newline in the preview.
+- Works the same in `crdforge edit`: imported block scalars parse into
+  multi-line strings, re-edit in block mode, and are written back as block
+  scalars.
 
 ## Build
 
@@ -179,6 +206,11 @@ cargo build --release
 | `g` | generate the manifest |
 | `q` | quit |
 
+Inside the field editors: `Enter` saves (empty input clears the field);
+`\|` as the first character of a value enters multi-line block mode, where
+`Enter` adds a line, `↑` `↓` move between lines and `Tab` saves the block;
+`Esc` cancels. Enum pickers and list selections wrap around with `↑` `↓`.
+
 Editing notes: only the editable fields are loaded (`apiVersion`/`kind` are
 regenerated at emit time and the server-owned `status` is dropped); fields
 that exist in your manifest but not in the bundled schema are preserved
@@ -210,7 +242,8 @@ src/schema/   CRD OpenAPI → directive tree parser + bundled CNPG/Vault schemas
 src/native.rs native-kind extraction from the Kubernetes OpenAPI spec (swagger.json)
 src/import.rs matches an existing manifest to a bundled schema for editing
 src/tui/      ratatui sectioned menu, tree browser, search, field editors, renderer
-src/emit.rs   YAML writer with optional documentation comments
+src/emit.rs   YAML writer with optional documentation comments and block scalars
 tests/        parser, emitter, importer, native extraction and validation tests
-examples/     sample.rs (dump a demo manifest) · tree.rs (dump the row layout)
+examples/     sample.rs (dump a demo manifest) · tree.rs (row layout per kind)
+scripts/      smoke_multiline.py — pty-driven smoke test of the editors
 ```

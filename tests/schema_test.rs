@@ -241,7 +241,9 @@ fn validate_flags_missing_required() {
         &json!({ "spec": { "externalClusters": [ { "barmanObjectStore": { "destinationPath": "s3://x" } } ] } }),
     );
     assert!(
-        warns.iter().any(|w| w == "spec.externalClusters[0].name is required"),
+        warns
+            .iter()
+            .any(|w| w == "spec.externalClusters[0].name is required"),
         "warnings: {warns:?}"
     );
 
@@ -311,7 +313,11 @@ fn native_kinds_parse() {
         }
     }
     assert!(
-        spec.kind.object_children().unwrap().iter().any(has_quantity),
+        spec.kind
+            .object_children()
+            .unwrap()
+            .iter()
+            .any(has_quantity),
         "expected an int-or-string somewhere in PodSpec"
     );
 
@@ -333,7 +339,12 @@ fn native_kinds_parse() {
     let crd = load_crd("poddisruptionbudget").unwrap();
     assert_eq!(crd.api_version, "policy/v1");
     let spec = child(&crd.root, "spec");
-    assert!(spec.kind.object_children().unwrap().iter().any(|c| c.name == "minAvailable"));
+    assert!(spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "minAvailable"));
 
     // ConfigMap: content fields live at the root, not under spec
     let crd = load_crd("configmap").unwrap();
@@ -432,20 +443,32 @@ fn native_root_fields_round_trip() {
     let yaml = emit::emit_manifest(&crd, &imported.values);
     let parsed: serde_json::Value = serde_yaml::from_str(&yaml).unwrap();
     assert_eq!(parsed["spec"]["replicas"], 3);
-    assert_eq!(parsed["spec"]["template"]["spec"]["containers"][0]["name"], "app");
+    assert_eq!(
+        parsed["spec"]["template"]["spec"]["containers"][0]["name"],
+        "app"
+    );
 }
 
 #[test]
 fn menu_sections_group_by_api_version() {
-    use crdforge::schema::{sections, section};
+    use crdforge::schema::{section, sections};
 
     assert_eq!(section("postgresql.cnpg.io/v1"), "CloudNativePG");
     assert_eq!(section("vault.banzaicloud.com/v1alpha1"), "HashiCorp Vault");
     assert_eq!(section("secrets.hashicorp.com/v1beta1"), "HashiCorp Vault");
     assert_eq!(section("gateway.networking.k8s.io/v1"), "Gateway API");
-    assert_eq!(section("capsule.clastix.io/v1beta2"), "Capsule (multi-tenant Kubernetes)");
-    assert_eq!(section("keda.sh/v1alpha1"), "KEDA (event-driven autoscaler)");
-    assert_eq!(section("eventing.keda.sh/v1alpha1"), "KEDA (event-driven autoscaler)");
+    assert_eq!(
+        section("capsule.clastix.io/v1beta2"),
+        "Capsule (multi-tenant Kubernetes)"
+    );
+    assert_eq!(
+        section("keda.sh/v1alpha1"),
+        "KEDA (event-driven autoscaler)"
+    );
+    assert_eq!(
+        section("eventing.keda.sh/v1alpha1"),
+        "KEDA (event-driven autoscaler)"
+    );
     assert_eq!(section("cert-manager.io/v1"), "cert-manager");
     assert_eq!(section("acme.cert-manager.io/v1"), "cert-manager");
     assert_eq!(section("v1"), "Native Kubernetes");
@@ -505,8 +528,14 @@ fn networking_and_admission_kinds_parse() {
 
     // Webhook configurations
     for (key, kind) in [
-        ("mutatingwebhookconfiguration", "MutatingWebhookConfiguration"),
-        ("validatingwebhookconfiguration", "ValidatingWebhookConfiguration"),
+        (
+            "mutatingwebhookconfiguration",
+            "MutatingWebhookConfiguration",
+        ),
+        (
+            "validatingwebhookconfiguration",
+            "ValidatingWebhookConfiguration",
+        ),
     ] {
         let crd = load_crd(key).unwrap();
         assert_eq!(crd.kind, kind);
@@ -568,7 +597,10 @@ fn multiline_values_emit_as_block_scalars() {
     assert!(yaml.contains("  ADMIN_USERNAME"), "{yaml}");
     assert!(yaml.contains("plain: single line"), "{yaml}");
     let parsed: serde_json::Value = serde_yaml::from_str(&yaml).unwrap();
-    assert_eq!(parsed["data"]["env.production"], "ADMIN_PASS=ADMIN\nADMIN_USERNAME");
+    assert_eq!(
+        parsed["data"]["env.production"],
+        "ADMIN_PASS=ADMIN\nADMIN_USERNAME"
+    );
 
     // a value that ends with a newline uses `|` (clip) and keeps it
     let values = json!({
@@ -589,6 +621,30 @@ fn multiline_values_emit_as_block_scalars() {
 }
 
 #[test]
+fn imported_block_scalars_round_trip() {
+    // editing a manifest that already contains block scalars: they parse
+    // into multi-line strings and are written back as block scalars
+    let imported = crdforge::import::import_str(
+        "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: edited\ndata:\n  env.production: |-\n    ADMIN_PASS=ADMIN\n    ADMIN_USERNAME\n",
+    )
+    .unwrap();
+    assert_eq!(
+        imported.values["data"]["env.production"],
+        "ADMIN_PASS=ADMIN\nADMIN_USERNAME"
+    );
+
+    let cm = load_crd("configmap").unwrap();
+    let yaml = emit::emit_manifest(&cm, &imported.values);
+    assert!(yaml.contains("env.production: |-"), "{yaml}");
+    assert!(yaml.contains("  ADMIN_PASS=ADMIN"), "{yaml}");
+    let parsed: serde_json::Value = serde_yaml::from_str(&yaml).unwrap();
+    assert_eq!(
+        parsed["data"]["env.production"],
+        "ADMIN_PASS=ADMIN\nADMIN_USERNAME"
+    );
+}
+
+#[test]
 fn keda_and_certmanager_crds_parse() {
     // KEDA: all bundled CRDs parse at their storage version
     for b in crdforge::schema::BUNDLED
@@ -597,7 +653,9 @@ fn keda_and_certmanager_crds_parse() {
     {
         let crd = load_crd(b.key).unwrap();
         assert_eq!(crd.kind, b.label, "{}", b.key);
-        assert!(crd.api_version == "keda.sh/v1alpha1" || crd.api_version == "eventing.keda.sh/v1alpha1");
+        assert!(
+            crd.api_version == "keda.sh/v1alpha1" || crd.api_version == "eventing.keda.sh/v1alpha1"
+        );
     }
     let crd = load_crd("scaledobject").unwrap();
     let spec = child(&crd.root, "spec");
@@ -620,7 +678,9 @@ fn keda_and_certmanager_crds_parse() {
     {
         let crd = load_crd(b.key).unwrap();
         assert_eq!(crd.kind, b.label, "{}", b.key);
-        assert!(crd.api_version == "cert-manager.io/v1" || crd.api_version == "acme.cert-manager.io/v1");
+        assert!(
+            crd.api_version == "cert-manager.io/v1" || crd.api_version == "acme.cert-manager.io/v1"
+        );
     }
     let cert = load_crd("certificate").unwrap();
     let spec = child(&cert.root, "spec");
@@ -692,14 +752,24 @@ fn gateway_and_capsule_crds_parse() {
     }
     let crd = load_crd("httproute").unwrap();
     let spec = child(&crd.root, "spec");
-    assert!(spec.kind.object_children().unwrap().iter().any(|c| c.name == "rules"));
+    assert!(spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "rules"));
 
     // Capsule: Tenant must parse at the storage version v1beta2 (its CRD
     // lists v1beta1 first — the parser has to follow `storage: true`)
     let crd = load_crd("tenant").unwrap();
     assert_eq!(crd.api_version, "capsule.clastix.io/v1beta2");
     let spec = child(&crd.root, "spec");
-    assert!(spec.kind.object_children().unwrap().iter().any(|c| c.name == "owners"));
+    assert!(spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "owners"));
     // every bundled Capsule CRD parses at its own storage version
     for b in crdforge::schema::BUNDLED
         .iter()
@@ -743,7 +813,10 @@ fn render_docs_joins_multiple_documents() {
     let empty2 = json!({ "metadata": { "name": "db2" } });
     let docs_bad: Vec<(&Crd, &serde_json::Value)> = vec![(&cluster, &empty1), (&cluster, &empty2)];
     let (_, warns) = emit::render_docs(&docs_bad, false);
-    assert!(warns.iter().any(|w| w.starts_with("doc 2: ")), "warnings: {warns:?}");
+    assert!(
+        warns.iter().any(|w| w.starts_with("doc 2: ")),
+        "warnings: {warns:?}"
+    );
 
     // single document: no separator, unprefixed warnings
     let (text, warns) = emit::render_docs(&docs[..1], false);
@@ -759,13 +832,22 @@ fn vap_manifest_edits_with_cel() {
     )
     .unwrap();
     assert_eq!(imported.crd_key, "validatingadmissionpolicy");
-    let expr = imported.values["spec"]["validations"][0]["expression"].as_str().unwrap();
+    let expr = imported.values["spec"]["validations"][0]["expression"]
+        .as_str()
+        .unwrap();
     assert!(expr.contains(":latest"));
 
     let crd = load_crd("validatingadmissionpolicy").unwrap();
     let yaml = emit::emit_manifest(&crd, &imported.values);
     assert!(yaml.contains("expression:"));
-    assert!(yaml.contains("contains(':latest')") || yaml.contains("contains(\\':latest\\')") || yaml.contains(":latest"));
+    assert!(
+        yaml.contains("contains(':latest')")
+            || yaml.contains("contains(\\':latest\\')")
+            || yaml.contains(":latest")
+    );
     let parsed: serde_json::Value = serde_yaml::from_str(&yaml).unwrap();
-    assert_eq!(parsed["spec"]["validations"][0]["message"], "no :latest tags allowed");
+    assert_eq!(
+        parsed["spec"]["validations"][0]["message"],
+        "no :latest tags allowed"
+    );
 }

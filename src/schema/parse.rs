@@ -19,12 +19,18 @@ pub fn parse_crd(key: &'static str, source: &str) -> anyhow::Result<Crd> {
     let version = str_at(&version_node["name"]).unwrap_or_default();
     let kind = str_at(&doc["spec"]["names"]["kind"]).unwrap_or_default();
     let root_schema = &version_node["schema"]["openAPIV3Schema"];
-    let description = str_at(&root_schema["description"]).unwrap_or_default().to_string();
+    let description = str_at(&root_schema["description"])
+        .unwrap_or_default()
+        .to_string();
 
     let mut children = vec![metadata_directive()];
     let spec_node = &root_schema["properties"]["spec"];
     if !spec_node.is_null() {
-        children.push(directive_from_node("spec", spec_node, is_required(root_schema, "spec")));
+        children.push(directive_from_node(
+            "spec",
+            spec_node,
+            is_required(root_schema, "spec"),
+        ));
     }
     // Native Kubernetes kinds (ConfigMap, Role, RoleBinding, …) keep their
     // content fields at the root rather than under `spec`; model them as
@@ -37,7 +43,11 @@ pub fn parse_crd(key: &'static str, source: &str) -> anyhow::Result<Crd> {
             if matches!(name, "apiVersion" | "kind" | "metadata" | "spec" | "status") {
                 continue;
             }
-            children.push(directive_from_node(name, node, is_required(root_schema, name)));
+            children.push(directive_from_node(
+                name,
+                node,
+                is_required(root_schema, name),
+            ));
         }
     }
 
@@ -129,16 +139,18 @@ fn kind_of(node: &Y) -> FieldKind {
                     FieldKind::Object { children }
                 }
                 _ => match node.get("additionalProperties") {
-                    Some(ap) if ap.is_mapping() => {
-                        FieldKind::Map { value: Box::new(kind_of(ap)) }
-                    }
+                    Some(ap) if ap.is_mapping() => FieldKind::Map {
+                        value: Box::new(kind_of(ap)),
+                    },
                     _ => FieldKind::FreeForm,
                 },
             }
         }
         Some("array") => {
             let items = &node["items"];
-            let item_description = str_at(&items["description"]).unwrap_or_default().to_string();
+            let item_description = str_at(&items["description"])
+                .unwrap_or_default()
+                .to_string();
             FieldKind::Array {
                 item: Box::new(kind_of(items)),
                 item_description,

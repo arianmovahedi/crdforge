@@ -1,19 +1,21 @@
-//! Dumps the browser row layout (indices, labels, depth) for the Cluster CRD
-//! with metadata and spec expanded — used to design the smoke-test keystrokes.
+//! Dumps the browser row layout (indices, labels, depth) for a CRD with
+//! metadata and spec expanded — used to design the smoke-test keystrokes.
 //!
-//! Run: cargo run --example tree
+//! Run: cargo run --example tree -- configmap
 
 use crdforge::tui::App;
 
 fn main() -> anyhow::Result<()> {
+    let key = std::env::args().nth(1).unwrap_or_else(|| "cluster".into());
     let mut app = App::new();
-    app.select_crd("cluster")?;
-    // expand metadata and spec (the root is already expanded)
-    for key in ["metadata", "spec"] {
-        let path = vec![crdforge::tui::Seg::Key(key.into())];
-        let s = crdforge::tui::path_str(&path);
-        if !app.expanded.contains(&s) {
-            app.expanded.insert(s);
+    app.select_crd(&key)?;
+    // expand the root's direct children (depth-2 view)
+    if let Some(children) = app.crd.as_ref().and_then(|c| c.root.kind.object_children()) {
+        for c in children {
+            app.expanded
+                .insert(crdforge::tui::path_str(&[crdforge::tui::Seg::Key(
+                    c.name.clone(),
+                )]));
         }
     }
     app.rebuild_rows();

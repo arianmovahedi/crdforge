@@ -12,20 +12,28 @@ use anyhow::Result;
 /// The type of value a directive accepts.
 #[derive(Debug, Clone, PartialEq)]
 pub enum FieldKind {
-    Str { pattern: Option<String> },
+    Str {
+        pattern: Option<String>,
+    },
     Integer,
     Number,
     Boolean,
     /// `x-kubernetes-int-or-string` quantity (e.g. "10Gi" or "2")
     Quantity,
-    Enum { values: Vec<String> },
+    Enum {
+        values: Vec<String>,
+    },
     /// object with `additionalProperties: <schema>` (e.g. labels, postgresql.parameters)
-    Map { value: Box<FieldKind> },
+    Map {
+        value: Box<FieldKind>,
+    },
     Array {
         item: Box<FieldKind>,
         item_description: String,
     },
-    Object { children: Vec<Directive> },
+    Object {
+        children: Vec<Directive>,
+    },
     /// object with no declared properties — free-form YAML fragment
     FreeForm,
 }

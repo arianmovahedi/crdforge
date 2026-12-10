@@ -88,8 +88,6 @@ pub fn run(out: &Path) -> Result<()> {
         .into_string()
         .with_context(|| "reading the Kubernetes OpenAPI spec")?;
     crate::native::extract(&swagger, out)?;
-    println!(
-        "\nDone. Rebuild the binary to pick up the refreshed schemas: cargo build --release"
-    );
+    println!("\nDone. Rebuild the binary to pick up the refreshed schemas: cargo build --release");
     Ok(())
 }

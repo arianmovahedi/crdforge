@@ -16,10 +16,9 @@ pub struct Imported {
 }
 
 pub fn import_file(path: &Path) -> Result<Imported> {
-    let text = std::fs::read_to_string(path)
-        .with_context(|| format!("reading {}", path.display()))?;
-    let imported = import_str(&text)
-        .with_context(|| format!("parsing {}", path.display()))?;
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    let imported = import_str(&text).with_context(|| format!("parsing {}", path.display()))?;
     Ok(imported)
 }
 

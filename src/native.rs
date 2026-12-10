@@ -25,30 +25,162 @@ pub struct NativeKind {
 }
 
 pub const NATIVE: &[NativeKind] = &[
-    NativeKind { key: "pod", kind: "Pod", api_version: "v1", definition: "io.k8s.api.core.v1.Pod", blurb: "Smallest deployable unit: one or more containers sharing storage and network" },
-    NativeKind { key: "namespace", kind: "Namespace", api_version: "v1", definition: "io.k8s.api.core.v1.Namespace", blurb: "Virtual cluster boundary scoping names and quotas" },
-    NativeKind { key: "configmap", kind: "ConfigMap", api_version: "v1", definition: "io.k8s.api.core.v1.ConfigMap", blurb: "Non-confidential configuration data for pods to consume" },
-    NativeKind { key: "secret", kind: "Secret", api_version: "v1", definition: "io.k8s.api.core.v1.Secret", blurb: "Sensitive data (base64) consumed by pods" },
-    NativeKind { key: "serviceaccount", kind: "ServiceAccount", api_version: "v1", definition: "io.k8s.api.core.v1.ServiceAccount", blurb: "Identity pods use when talking to the API server" },
-    NativeKind { key: "limitrange", kind: "LimitRange", api_version: "v1", definition: "io.k8s.api.core.v1.LimitRange", blurb: "Default/min/max resource constraints per object in a namespace" },
-    NativeKind { key: "persistentvolume", kind: "PersistentVolume", api_version: "v1", definition: "io.k8s.api.core.v1.PersistentVolume", blurb: "Cluster-wide storage resource provisioned by an admin" },
-    NativeKind { key: "persistentvolumeclaim", kind: "PersistentVolumeClaim", api_version: "v1", definition: "io.k8s.api.core.v1.PersistentVolumeClaim", blurb: "A user's request for storage from a PersistentVolume" },
-    NativeKind { key: "deployment", kind: "Deployment", api_version: "apps/v1", definition: "io.k8s.api.apps.v1.Deployment", blurb: "Rolling-managed set of identical pods" },
-    NativeKind { key: "job", kind: "Job", api_version: "batch/v1", definition: "io.k8s.api.batch.v1.Job", blurb: "Runs pods to completion, retries until successful" },
-    NativeKind { key: "cronjob", kind: "CronJob", api_version: "batch/v1", definition: "io.k8s.api.batch.v1.CronJob", blurb: "Runs Jobs on a cron schedule" },
+    NativeKind {
+        key: "pod",
+        kind: "Pod",
+        api_version: "v1",
+        definition: "io.k8s.api.core.v1.Pod",
+        blurb: "Smallest deployable unit: one or more containers sharing storage and network",
+    },
+    NativeKind {
+        key: "namespace",
+        kind: "Namespace",
+        api_version: "v1",
+        definition: "io.k8s.api.core.v1.Namespace",
+        blurb: "Virtual cluster boundary scoping names and quotas",
+    },
+    NativeKind {
+        key: "configmap",
+        kind: "ConfigMap",
+        api_version: "v1",
+        definition: "io.k8s.api.core.v1.ConfigMap",
+        blurb: "Non-confidential configuration data for pods to consume",
+    },
+    NativeKind {
+        key: "secret",
+        kind: "Secret",
+        api_version: "v1",
+        definition: "io.k8s.api.core.v1.Secret",
+        blurb: "Sensitive data (base64) consumed by pods",
+    },
+    NativeKind {
+        key: "serviceaccount",
+        kind: "ServiceAccount",
+        api_version: "v1",
+        definition: "io.k8s.api.core.v1.ServiceAccount",
+        blurb: "Identity pods use when talking to the API server",
+    },
+    NativeKind {
+        key: "limitrange",
+        kind: "LimitRange",
+        api_version: "v1",
+        definition: "io.k8s.api.core.v1.LimitRange",
+        blurb: "Default/min/max resource constraints per object in a namespace",
+    },
+    NativeKind {
+        key: "persistentvolume",
+        kind: "PersistentVolume",
+        api_version: "v1",
+        definition: "io.k8s.api.core.v1.PersistentVolume",
+        blurb: "Cluster-wide storage resource provisioned by an admin",
+    },
+    NativeKind {
+        key: "persistentvolumeclaim",
+        kind: "PersistentVolumeClaim",
+        api_version: "v1",
+        definition: "io.k8s.api.core.v1.PersistentVolumeClaim",
+        blurb: "A user's request for storage from a PersistentVolume",
+    },
+    NativeKind {
+        key: "deployment",
+        kind: "Deployment",
+        api_version: "apps/v1",
+        definition: "io.k8s.api.apps.v1.Deployment",
+        blurb: "Rolling-managed set of identical pods",
+    },
+    NativeKind {
+        key: "job",
+        kind: "Job",
+        api_version: "batch/v1",
+        definition: "io.k8s.api.batch.v1.Job",
+        blurb: "Runs pods to completion, retries until successful",
+    },
+    NativeKind {
+        key: "cronjob",
+        kind: "CronJob",
+        api_version: "batch/v1",
+        definition: "io.k8s.api.batch.v1.CronJob",
+        blurb: "Runs Jobs on a cron schedule",
+    },
     // the user asked for "PodDistributionBudget" — the actual resource is
     // PodDisruptionBudget (policy/v1)
-    NativeKind { key: "poddisruptionbudget", kind: "PodDisruptionBudget", api_version: "policy/v1", definition: "io.k8s.api.policy.v1.PodDisruptionBudget", blurb: "How many replicas may be down during voluntary disruptions" },
-    NativeKind { key: "role", kind: "Role", api_version: "rbac.authorization.k8s.io/v1", definition: "io.k8s.api.rbac.v1.Role", blurb: "Namespaced RBAC permission rules" },
-    NativeKind { key: "clusterrole", kind: "ClusterRole", api_version: "rbac.authorization.k8s.io/v1", definition: "io.k8s.api.rbac.v1.ClusterRole", blurb: "Cluster-wide RBAC permission rules" },
-    NativeKind { key: "rolebinding", kind: "RoleBinding", api_version: "rbac.authorization.k8s.io/v1", definition: "io.k8s.api.rbac.v1.RoleBinding", blurb: "Grants a Role/ClusterRole to subjects in a namespace" },
-    NativeKind { key: "clusterrolebinding", kind: "ClusterRoleBinding", api_version: "rbac.authorization.k8s.io/v1", definition: "io.k8s.api.rbac.v1.ClusterRoleBinding", blurb: "Grants a ClusterRole cluster-wide to subjects" },
-    NativeKind { key: "ingress", kind: "Ingress", api_version: "networking.k8s.io/v1", definition: "io.k8s.api.networking.v1.Ingress", blurb: "HTTP(S) routing from outside the cluster to services" },
-    NativeKind { key: "networkpolicy", kind: "NetworkPolicy", api_version: "networking.k8s.io/v1", definition: "io.k8s.api.networking.v1.NetworkPolicy", blurb: "Allowed network traffic flows for pods" },
-    NativeKind { key: "storageclass", kind: "StorageClass", api_version: "storage.k8s.io/v1", definition: "io.k8s.api.storage.v1.StorageClass", blurb: "Parameters for dynamically provisioned PersistentVolumes" },
-    NativeKind { key: "mutatingwebhookconfiguration", kind: "MutatingWebhookConfiguration", api_version: "admissionregistration.k8s.io/v1", definition: "io.k8s.api.admissionregistration.v1.MutatingWebhookConfiguration", blurb: "Registers mutating admission webhooks" },
-    NativeKind { key: "validatingwebhookconfiguration", kind: "ValidatingWebhookConfiguration", api_version: "admissionregistration.k8s.io/v1", definition: "io.k8s.api.admissionregistration.v1.ValidatingWebhookConfiguration", blurb: "Registers validating admission webhooks" },
-    NativeKind { key: "validatingadmissionpolicy", kind: "ValidatingAdmissionPolicy", api_version: "admissionregistration.k8s.io/v1", definition: "io.k8s.api.admissionregistration.v1.ValidatingAdmissionPolicy", blurb: "Cluster-wide in-tree policy: CEL validations on admission requests" },
+    NativeKind {
+        key: "poddisruptionbudget",
+        kind: "PodDisruptionBudget",
+        api_version: "policy/v1",
+        definition: "io.k8s.api.policy.v1.PodDisruptionBudget",
+        blurb: "How many replicas may be down during voluntary disruptions",
+    },
+    NativeKind {
+        key: "role",
+        kind: "Role",
+        api_version: "rbac.authorization.k8s.io/v1",
+        definition: "io.k8s.api.rbac.v1.Role",
+        blurb: "Namespaced RBAC permission rules",
+    },
+    NativeKind {
+        key: "clusterrole",
+        kind: "ClusterRole",
+        api_version: "rbac.authorization.k8s.io/v1",
+        definition: "io.k8s.api.rbac.v1.ClusterRole",
+        blurb: "Cluster-wide RBAC permission rules",
+    },
+    NativeKind {
+        key: "rolebinding",
+        kind: "RoleBinding",
+        api_version: "rbac.authorization.k8s.io/v1",
+        definition: "io.k8s.api.rbac.v1.RoleBinding",
+        blurb: "Grants a Role/ClusterRole to subjects in a namespace",
+    },
+    NativeKind {
+        key: "clusterrolebinding",
+        kind: "ClusterRoleBinding",
+        api_version: "rbac.authorization.k8s.io/v1",
+        definition: "io.k8s.api.rbac.v1.ClusterRoleBinding",
+        blurb: "Grants a ClusterRole cluster-wide to subjects",
+    },
+    NativeKind {
+        key: "ingress",
+        kind: "Ingress",
+        api_version: "networking.k8s.io/v1",
+        definition: "io.k8s.api.networking.v1.Ingress",
+        blurb: "HTTP(S) routing from outside the cluster to services",
+    },
+    NativeKind {
+        key: "networkpolicy",
+        kind: "NetworkPolicy",
+        api_version: "networking.k8s.io/v1",
+        definition: "io.k8s.api.networking.v1.NetworkPolicy",
+        blurb: "Allowed network traffic flows for pods",
+    },
+    NativeKind {
+        key: "storageclass",
+        kind: "StorageClass",
+        api_version: "storage.k8s.io/v1",
+        definition: "io.k8s.api.storage.v1.StorageClass",
+        blurb: "Parameters for dynamically provisioned PersistentVolumes",
+    },
+    NativeKind {
+        key: "mutatingwebhookconfiguration",
+        kind: "MutatingWebhookConfiguration",
+        api_version: "admissionregistration.k8s.io/v1",
+        definition: "io.k8s.api.admissionregistration.v1.MutatingWebhookConfiguration",
+        blurb: "Registers mutating admission webhooks",
+    },
+    NativeKind {
+        key: "validatingwebhookconfiguration",
+        kind: "ValidatingWebhookConfiguration",
+        api_version: "admissionregistration.k8s.io/v1",
+        definition: "io.k8s.api.admissionregistration.v1.ValidatingWebhookConfiguration",
+        blurb: "Registers validating admission webhooks",
+    },
+    NativeKind {
+        key: "validatingadmissionpolicy",
+        kind: "ValidatingAdmissionPolicy",
+        api_version: "admissionregistration.k8s.io/v1",
+        definition: "io.k8s.api.admissionregistration.v1.ValidatingAdmissionPolicy",
+        blurb: "Cluster-wide in-tree policy: CEL validations on admission requests",
+    },
 ];
 
 /// File name the extracted schema is written to (and bundled from).
@@ -113,8 +245,8 @@ pub fn extract(swagger: &str, out: &Path) -> Result<()> {
             },
         });
 
-        let yaml = serde_yaml::to_string(&crd)
-            .with_context(|| format!("serializing {}", k.kind))?;
+        let yaml =
+            serde_yaml::to_string(&crd).with_context(|| format!("serializing {}", k.kind))?;
         let dest = out.join(bundled_filename(k.key));
         std::fs::write(&dest, &yaml).with_context(|| format!("writing {}", dest.display()))?;
         println!("  wrote {} ({} bytes)", dest.display(), yaml.len());
@@ -234,14 +366,21 @@ mod tests {
         let mut stack = vec!["io.k8s.api.core.v1.QuantityHolder".to_string()];
         let root = inline(&defs["io.k8s.api.core.v1.QuantityHolder"], defs, &mut stack).unwrap();
         // format-style int-or-string normalized
-        assert!(root["properties"]["q"]["x-kubernetes-int-or-string"].as_bool().unwrap());
+        assert!(root["properties"]["q"]["x-kubernetes-int-or-string"]
+            .as_bool()
+            .unwrap());
         // $ref-style int-or-string normalized after inlining
-        assert!(root["properties"]["r"]["x-kubernetes-int-or-string"].as_bool().unwrap());
+        assert!(root["properties"]["r"]["x-kubernetes-int-or-string"]
+            .as_bool()
+            .unwrap());
 
         let mut stack = vec!["io.k8s.api.core.v1.Pod".to_string()];
         let pod = inline(&defs["io.k8s.api.core.v1.Pod"], defs, &mut stack).unwrap();
         // spec $ref was inlined
-        assert_eq!(pod["properties"]["spec"]["properties"]["containers"]["type"], "array");
+        assert_eq!(
+            pod["properties"]["spec"]["properties"]["containers"]["type"],
+            "array"
+        );
     }
 
     #[test]

@@ -9,7 +9,7 @@ use ratatui::{
 use super::app::{path_str, DocMode, MenuEntry, Row, Screen};
 use super::editors::{stage_label, ListStage, Modal};
 use super::App;
-use crate::schema::{section, sections, BUNDLED, FieldKind};
+use crate::schema::{section, sections, FieldKind, BUNDLED};
 
 const HINT_BROWSER: &str =
     "↑↓ move · Enter edit · ← collapse · / search · x unset · d del · v view · o add doc · s docs · c comments · g gen · q quit";
@@ -22,9 +22,15 @@ const HINT_RENDER: &str =
 const CEL_VARS: &[(&str, &str)] = &[
     ("object", "the incoming object"),
     ("oldObject", "the existing object (on UPDATE/DELETE)"),
-    ("request", "admission request attributes: operation, userInfo, name, namespace…"),
+    (
+        "request",
+        "admission request attributes: operation, userInfo, name, namespace…",
+    ),
     ("namespaceObject", "metadata of the object's namespace"),
-    ("params", "the paramKind resource matched by matchConstraints"),
+    (
+        "params",
+        "the paramKind resource matched by matchConstraints",
+    ),
     ("variables", "expressions declared in spec.variables"),
     ("authorizer", "authorization checks (matchConditions only)"),
 ];
@@ -89,7 +95,12 @@ fn draw_docs_picker(f: &mut Frame, app: &App) {
     let area = f.area();
     let x = area.x + (area.width.saturating_sub(w)) / 2;
     let y = area.y + (area.height.saturating_sub(h)) / 2;
-    let r = Rect { x, y, width: w.min(area.width), height: h };
+    let r = Rect {
+        x,
+        y,
+        width: w.min(area.width),
+        height: h,
+    };
     f.render_widget(Clear, r);
 
     let title = Line::from(Span::styled(
@@ -107,14 +118,24 @@ fn draw_docs_picker(f: &mut Frame, app: &App) {
         let text = format!("{}. {:<22} {}", i + 1, crd.kind, name);
         let picked = i == sel;
         let mut spans = vec![
-            Span::styled(if picked { "▶ " } else { "  " }, Style::new().light_green().bold()),
+            Span::styled(
+                if picked { "▶ " } else { "  " },
+                Style::new().light_green().bold(),
+            ),
             Span::styled(
                 text,
-                if is_current { Style::new().yellow() } else { Style::new().reset() },
+                if is_current {
+                    Style::new().yellow()
+                } else {
+                    Style::new().reset()
+                },
             ),
         ];
         if is_current {
-            spans.push(Span::styled("  · editing", Style::new().dark_gray().italic()));
+            spans.push(Span::styled(
+                "  · editing",
+                Style::new().dark_gray().italic(),
+            ));
         }
         lines.push(Line::from(spans));
     }
@@ -216,20 +237,23 @@ fn draw_menu(f: &mut Frame, app: &App) {
                 items.push(ListItem::new(vec![
                     Line::from(vec![
                         Span::styled(b.label.to_string(), Style::new().bold().fg(color)),
-                        Span::styled(
-                            format!("  {}", b.api_version),
-                            Style::new().dark_gray(),
-                        ),
+                        Span::styled(format!("  {}", b.api_version), Style::new().dark_gray()),
                         Span::styled(section_tag, Style::new().dark_gray().italic()),
                     ]),
-                    Line::from(Span::styled(format!("  {}", b.blurb), Style::new().dark_gray())),
+                    Line::from(Span::styled(
+                        format!("  {}", b.blurb),
+                        Style::new().dark_gray(),
+                    )),
                     Line::from(""),
                 ]));
             }
         }
     }
     if items.is_empty() {
-        items.push(ListItem::new(Span::styled("(no match)", Style::new().dark_gray())));
+        items.push(ListItem::new(Span::styled(
+            "(no match)",
+            Style::new().dark_gray(),
+        )));
     }
 
     let list = List::new(items).highlight_style(Style::new().reversed());
@@ -244,7 +268,10 @@ fn draw_menu(f: &mut Frame, app: &App) {
     } else {
         "↑↓ select · Enter open · / search all kinds · q quit"
     };
-    f.render_widget(Paragraph::new(Span::styled(hint, Style::new().dark_gray())), chunks[2]);
+    f.render_widget(
+        Paragraph::new(Span::styled(hint, Style::new().dark_gray())),
+        chunks[2],
+    );
 }
 
 // ------------------------------------------------------------------
@@ -279,8 +306,18 @@ fn draw_browser(f: &mut Frame, app: &mut App) {
             Span::raw("│ "),
             Span::styled(kind, Style::new().bold()),
             Span::styled(format!(" · {api}"), Style::new().dark_gray()),
-            Span::styled(if app.comments { " · comments on" } else { " · comments off" }, Style::new().dark_gray()),
-            Span::styled(format!(" · view: {}", app.doc_mode.label()), Style::new().dark_gray()),
+            Span::styled(
+                if app.comments {
+                    " · comments on"
+                } else {
+                    " · comments off"
+                },
+                Style::new().dark_gray(),
+            ),
+            Span::styled(
+                format!(" · view: {}", app.doc_mode.label()),
+                Style::new().dark_gray(),
+            ),
         ];
         if !app.staged.is_empty() {
             header_spans.push(Span::styled(
@@ -295,16 +332,14 @@ fn draw_browser(f: &mut Frame, app: &mut App) {
     // layout by view mode: help/render split the screen, hover/off give the
     // tree the full width (help floats next to the selection in hover mode)
     let cols = match app.doc_mode {
-        DocMode::Help => Layout::horizontal([
-            Constraint::Percentage(44),
-            Constraint::Percentage(56),
-        ])
-        .split(rows[1]),
-        DocMode::Render => Layout::horizontal([
-            Constraint::Percentage(50),
-            Constraint::Percentage(50),
-        ])
-        .split(rows[1]),
+        DocMode::Help => {
+            Layout::horizontal([Constraint::Percentage(44), Constraint::Percentage(56)])
+                .split(rows[1])
+        }
+        DocMode::Render => {
+            Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)])
+                .split(rows[1])
+        }
         DocMode::Hover | DocMode::Hidden => {
             Layout::horizontal([Constraint::Percentage(100)]).split(rows[1])
         }
@@ -314,7 +349,10 @@ fn draw_browser(f: &mut Frame, app: &mut App) {
     let items: Vec<ListItem> = app.rows.iter().map(tree_line).collect();
     let list = List::new(items)
         .block(rounded_styled(
-            Line::from(Span::styled(" configuration ", Style::new().bold().fg(Color::Cyan))),
+            Line::from(Span::styled(
+                " configuration ",
+                Style::new().bold().fg(Color::Cyan),
+            )),
             Color::Rgb(40, 80, 110),
         ))
         .highlight_style(Style::new().reversed())
@@ -379,8 +417,7 @@ fn draw_hover(f: &mut Frame, app: &App, tree_area: Rect) {
     }
     let screen = f.area();
     let h = (lines.len() as u16 + 2).min(screen.height / 2).max(5);
-    let w = ((screen.width as u32 * 42 / 100) as u16)
-        .clamp(30, screen.width.saturating_sub(2));
+    let w = ((screen.width as u32 * 42 / 100) as u16).clamp(30, screen.width.saturating_sub(2));
     // vertical position tracks the selected row (the tree's own scroll
     // offset from the previous frame tells us where it sits on screen)
     let sel = app.tree_state.selected().unwrap_or(0);
@@ -390,7 +427,12 @@ fn draw_hover(f: &mut Frame, app: &App, tree_area: Rect) {
         .saturating_sub(1)
         .min(screen.height.saturating_sub(h + 1));
     let x = screen.width.saturating_sub(w + 1);
-    let r = Rect { x, y, width: w, height: h };
+    let r = Rect {
+        x,
+        y,
+        width: w,
+        height: h,
+    };
     f.render_widget(Clear, r);
     let doc = Paragraph::new(lines)
         .block(rounded_styled(" help ", Color::Rgb(110, 40, 110)))
@@ -403,11 +445,18 @@ fn tree_line(row: &Row) -> ListItem<'static> {
     if row.is_add {
         return ListItem::new(Line::from(vec![
             Span::raw(pad),
-            Span::styled(format!("+ add {} item", row.label), Style::new().dark_gray().italic()),
+            Span::styled(
+                format!("+ add {} item", row.label),
+                Style::new().dark_gray().italic(),
+            ),
         ]));
     }
     let marker = if row.expandable {
-        if row.expanded { "▾ " } else { "▸ " }
+        if row.expanded {
+            "▾ "
+        } else {
+            "▸ "
+        }
     } else {
         "  "
     };
@@ -421,21 +470,34 @@ fn tree_line(row: &Row) -> ListItem<'static> {
             Style::new().fg(Color::Red).bold(),
         ));
     } else {
-        spans.push(Span::styled(row.label.clone(), Style::new().bold().fg(Color::White)));
+        spans.push(Span::styled(
+            row.label.clone(),
+            Style::new().bold().fg(Color::White),
+        ));
     }
     if let Some(p) = &row.value_preview {
-        spans.push(Span::styled(format!(": {p}"), Style::new().fg(Color::LightGreen)));
+        spans.push(Span::styled(
+            format!(": {p}"),
+            Style::new().fg(Color::LightGreen),
+        ));
     }
     ListItem::new(Line::from(spans))
 }
 
 /// One line of an option list in the tooltip: name, type, and whether the
 /// child is required or optional.
-fn child_option_line(c: &crate::schema::Directive) -> Line<'static> {    let mut spans = vec![Span::raw(format!("  {}", c.name))];
+fn child_option_line(c: &crate::schema::Directive) -> Line<'static> {
+    let mut spans = vec![Span::raw(format!("  {}", c.name))];
     if let Some(d) = &c.default {
-        spans.push(Span::styled(format!("  ({} — default {d})", c.kind.type_name()), Style::new().dark_gray()));
+        spans.push(Span::styled(
+            format!("  ({} — default {d})", c.kind.type_name()),
+            Style::new().dark_gray(),
+        ));
     } else {
-        spans.push(Span::styled(format!("  ({})", c.kind.type_name()), Style::new().dark_gray()));
+        spans.push(Span::styled(
+            format!("  ({})", c.kind.type_name()),
+            Style::new().dark_gray(),
+        ));
     }
     if c.required {
         spans.push(Span::styled("  required", Style::new().fg(Color::Red)));
@@ -456,7 +518,10 @@ fn doc_tooltip(app: &App) -> Vec<Line<'static>> {
     if row.is_add {
         let label = row.label.clone();
         return vec![
-            Line::from(Span::styled(format!("Add an item to {label}"), Style::new().bold())),
+            Line::from(Span::styled(
+                format!("Add an item to {label}"),
+                Style::new().bold(),
+            )),
             Line::from(""),
             Line::from("Press Enter to append a new empty item to this list,"),
             Line::from("then fill in its fields. Press d on an item to delete it."),
@@ -469,7 +534,10 @@ fn doc_tooltip(app: &App) -> Vec<Line<'static>> {
     let mut lines: Vec<Line<'static>> = Vec::new();
     let mut title = vec![
         Span::styled(cur.name.clone(), Style::new().bold().cyan()),
-        Span::styled(format!("  —  {}", cur.kind.type_name()), Style::new().dark_gray()),
+        Span::styled(
+            format!("  —  {}", cur.kind.type_name()),
+            Style::new().dark_gray(),
+        ),
     ];
     if cur.required {
         title.push(Span::styled("  [required]", Style::new().fg(Color::Red)));
@@ -547,14 +615,20 @@ fn doc_tooltip(app: &App) -> Vec<Line<'static>> {
         }
         FieldKind::Object { children } => {
             lines.push(Line::from(Span::styled(
-                format!("Contains {} options (required ones marked):", children.len()),
+                format!(
+                    "Contains {} options (required ones marked):",
+                    children.len()
+                ),
                 Style::new().bold().yellow(),
             )));
             for c in children {
                 lines.push(Line::from(child_option_line(c)));
             }
         }
-        FieldKind::Array { item, item_description } => {
+        FieldKind::Array {
+            item,
+            item_description,
+        } => {
             lines.push(Line::from(Span::styled(
                 format!("Array of {} items", item.type_name()),
                 Style::new().bold().yellow(),
@@ -576,7 +650,10 @@ fn doc_tooltip(app: &App) -> Vec<Line<'static>> {
         }
         FieldKind::Map { value } => {
             lines.push(Line::from(Span::styled(
-                format!("Map — any keys allowed, values of type {}.", value.type_name()),
+                format!(
+                    "Map — any keys allowed, values of type {}.",
+                    value.type_name()
+                ),
                 Style::new().yellow(),
             )));
         }
@@ -644,7 +721,12 @@ fn draw_generate(f: &mut Frame, app: &mut App) {
         let warn_lines: Vec<Line> = gen
             .warnings
             .iter()
-            .map(|w| Line::from(Span::styled(format!("! {w}"), Style::new().fg(Color::Yellow))))
+            .map(|w| {
+                Line::from(Span::styled(
+                    format!("! {w}"),
+                    Style::new().fg(Color::Yellow),
+                ))
+            })
             .collect();
         f.render_widget(
             Paragraph::new(warn_lines).block(rounded_styled(
@@ -702,7 +784,10 @@ fn draw_done(f: &mut Frame, app: &App) {
         Line::from(""),
         Line::from(msg),
         Line::from(""),
-        Line::from(Span::styled("r: back to editor · q: quit", Style::new().dark_gray())),
+        Line::from(Span::styled(
+            "r: back to editor · q: quit",
+            Style::new().dark_gray(),
+        )),
     ];
     f.render_widget(
         Paragraph::new(lines)
@@ -728,20 +813,25 @@ fn draw_modal(f: &mut Frame, app: &App) {
             };
             let show = vlines.min(10);
             let extra = if m.cel { 3 } else { 0 };
-            let h = (m.desc.len() as u16 + 7 + extra + show - 1)
-                .min(area.height.saturating_sub(2));
+            let h = (m.desc.len() as u16 + 7 + extra + show - 1).min(area.height.saturating_sub(2));
             let w = (70u16).min(area.width.saturating_sub(2));
             let r = centered_abs(area, w, h);
             f.render_widget(Clear, r);
             let title = if m.cel {
                 Line::from(vec![
                     Span::styled(m.title.clone(), Style::new().bold()),
-                    Span::styled(" — CEL expression", Style::new().bold().fg(Color::LightMagenta)),
+                    Span::styled(
+                        " — CEL expression",
+                        Style::new().bold().fg(Color::LightMagenta),
+                    ),
                 ])
             } else if m.multiline {
                 Line::from(vec![
                     Span::styled(format!(" {} ", m.title), Style::new().bold()),
-                    Span::styled("— multi-line (block) value", Style::new().bold().fg(Color::LightYellow)),
+                    Span::styled(
+                        "— multi-line (block) value",
+                        Style::new().bold().fg(Color::LightYellow),
+                    ),
                 ])
             } else {
                 Line::from(Span::styled(format!(" {} ", m.title), Style::new().bold()))
@@ -772,8 +862,13 @@ fn draw_modal(f: &mut Frame, app: &App) {
             let chunks = Layout::vertical(constraints).margin(1).split(r);
             f.render_widget(inner, r);
             f.render_widget(
-                Paragraph::new(m.desc.iter().map(|l| Line::from(l.as_str())).collect::<Vec<_>>())
-                    .wrap(Wrap { trim: false }),
+                Paragraph::new(
+                    m.desc
+                        .iter()
+                        .map(|l| Line::from(l.as_str()))
+                        .collect::<Vec<_>>(),
+                )
+                .wrap(Wrap { trim: false }),
                 chunks[0],
             );
             f.render_widget(
@@ -803,12 +898,11 @@ fn draw_modal(f: &mut Frame, app: &App) {
                 }
             };
             f.render_widget(Paragraph::new(input), chunks[2]);
-            match &m.error {
-                Some(e) => f.render_widget(
+            if let Some(e) = &m.error {
+                f.render_widget(
                     Paragraph::new(Span::styled(e.clone(), Style::new().fg(Color::Red))),
                     chunks[3],
-                ),
-                None => {}
+                );
             }
             let hint_idx = if m.cel { 6 } else { 5 };
             if m.cel {
@@ -820,7 +914,10 @@ fn draw_modal(f: &mut Frame, app: &App) {
                     chunks[4],
                 );
                 f.render_widget(
-                    Paragraph::new(Span::styled("Tab: insert snippet", Style::new().dark_gray())),
+                    Paragraph::new(Span::styled(
+                        "Tab: insert snippet",
+                        Style::new().dark_gray(),
+                    )),
                     chunks[5],
                 );
             }
@@ -840,7 +937,8 @@ fn draw_modal(f: &mut Frame, app: &App) {
             let w = (70u16).min(area.width.saturating_sub(2));
             let r = centered_abs(area, w, h);
             f.render_widget(Clear, r);
-            let block = rounded(format!(" {} ", m.title)).border_style(Style::new().fg(Color::Cyan));
+            let block =
+                rounded(format!(" {} ", m.title)).border_style(Style::new().fg(Color::Cyan));
             let chunks = Layout::vertical([
                 Constraint::Length(m.desc.len() as u16),
                 Constraint::Min(0),
@@ -850,15 +948,16 @@ fn draw_modal(f: &mut Frame, app: &App) {
             .split(r);
             f.render_widget(block, r);
             f.render_widget(
-                Paragraph::new(m.desc.iter().map(|l| Line::from(l.as_str())).collect::<Vec<_>>())
-                    .wrap(Wrap { trim: false }),
+                Paragraph::new(
+                    m.desc
+                        .iter()
+                        .map(|l| Line::from(l.as_str()))
+                        .collect::<Vec<_>>(),
+                )
+                .wrap(Wrap { trim: false }),
                 chunks[0],
             );
-            let items: Vec<ListItem> = m
-                .values
-                .iter()
-                .map(|v| ListItem::new(v.as_str()))
-                .collect();
+            let items: Vec<ListItem> = m.values.iter().map(|v| ListItem::new(v.as_str())).collect();
             let list = List::new(items).highlight_style(Style::new().reversed());
             let mut state = ListState::default();
             state.select(Some(m.selected));
@@ -885,7 +984,8 @@ fn draw_modal(f: &mut Frame, app: &App) {
             let w = (70u16).min(area.width.saturating_sub(2));
             let r = centered_abs(area, w, h);
             f.render_widget(Clear, r);
-            let block = rounded(format!(" {} ", m.title)).border_style(Style::new().fg(Color::Cyan));
+            let block =
+                rounded(format!(" {} ", m.title)).border_style(Style::new().fg(Color::Cyan));
             let mut constraints = vec![
                 Constraint::Length(m.desc.len() as u16),
                 Constraint::Length(list_h),
@@ -901,8 +1001,13 @@ fn draw_modal(f: &mut Frame, app: &App) {
             let chunks = Layout::vertical(constraints).margin(1).split(r);
             f.render_widget(block, r);
             f.render_widget(
-                Paragraph::new(m.desc.iter().map(|l| Line::from(l.as_str())).collect::<Vec<_>>())
-                    .wrap(Wrap { trim: false }),
+                Paragraph::new(
+                    m.desc
+                        .iter()
+                        .map(|l| Line::from(l.as_str()))
+                        .collect::<Vec<_>>(),
+                )
+                .wrap(Wrap { trim: false }),
                 chunks[0],
             );
 
@@ -994,7 +1099,10 @@ fn split_cursor(s: &str, cursor: usize) -> (String, String, String) {
     let chars: Vec<char> = s.chars().collect();
     let c = cursor.min(chars.len());
     let before: String = chars[..c].iter().collect();
-    let at: String = chars.get(c).map(|c| c.to_string()).unwrap_or_else(|| " ".into());
+    let at: String = chars
+        .get(c)
+        .map(|c| c.to_string())
+        .unwrap_or_else(|| " ".into());
     let after: String = chars[(c + 1).min(chars.len())..].iter().collect();
     (before, at, after)
 }
@@ -1008,7 +1116,12 @@ fn multiline_input(s: &str, cursor: usize) -> Vec<Line<'static>> {
         s.split('\n').collect()
     };
     let total = lines.len();
-    let c = cursor.min(s.len());
+    // the cursor counts chars (as `split_cursor`); convert to a byte offset
+    let c = s
+        .char_indices()
+        .nth(cursor)
+        .map(|(b, _)| b)
+        .unwrap_or(s.len());
     let cur_line = s[..c].matches('\n').count();
     let line_start = s[..c].rfind('\n').map(|i| i + 1).unwrap_or(0);
     let show = 10usize;
@@ -1019,8 +1132,8 @@ fn multiline_input(s: &str, cursor: usize) -> Vec<Line<'static>> {
     };
     let end = (start + show).min(total);
     let mut out = Vec::new();
-    for i in start..end {
-        let l = lines[i];
+    for (i, l) in lines.iter().enumerate().take(end).skip(start) {
+        let l = *l;
         if i == cur_line {
             let chars: Vec<char> = l.chars().collect();
             let cc = l
@@ -1029,7 +1142,10 @@ fn multiline_input(s: &str, cursor: usize) -> Vec<Line<'static>> {
                 .unwrap_or(chars.len())
                 .min(chars.len());
             let before: String = chars[..cc].iter().collect();
-            let at: String = chars.get(cc).map(|x| x.to_string()).unwrap_or_else(|| " ".into());
+            let at: String = chars
+                .get(cc)
+                .map(|x| x.to_string())
+                .unwrap_or_else(|| " ".into());
             let after: String = chars[(cc + 1).min(chars.len())..].iter().collect();
             out.push(Line::from(vec![
                 Span::raw(before),
@@ -1048,10 +1164,33 @@ fn multiline_input(s: &str, cursor: usize) -> Vec<Line<'static>> {
 fn cel_spans(s: &str) -> Vec<Span<'static>> {
     const KEYWORDS: &[&str] = &["true", "false", "null", "in", "as", "else", "is"];
     const FUNCTIONS: &[&str] = &[
-        "size", "has", "all", "exists", "exists_one", "map", "filter",
-        "startsWith", "endsWith", "contains", "matches", "string", "int",
-        "double", "bool", "bytes", "duration", "timestamp", "abs", "ceil",
-        "floor", "round", "sum", "min", "max", "getUrl", "getHeader",
+        "size",
+        "has",
+        "all",
+        "exists",
+        "exists_one",
+        "map",
+        "filter",
+        "startsWith",
+        "endsWith",
+        "contains",
+        "matches",
+        "string",
+        "int",
+        "double",
+        "bool",
+        "bytes",
+        "duration",
+        "timestamp",
+        "abs",
+        "ceil",
+        "floor",
+        "round",
+        "sum",
+        "min",
+        "max",
+        "getUrl",
+        "getHeader",
     ];
     const OPERATORS: &str = "&|!=<>+-*/%";
     let mut spans = Vec::new();
@@ -1067,8 +1206,8 @@ fn cel_spans(s: &str) -> Vec<Span<'static>> {
             Style::new().fg(Color::Magenta)
         } else {
             match first {
-                "object" | "oldObject" | "request" | "params" | "variables"
-                | "authorizer" | "namespaceObject" => Style::new().fg(Color::LightBlue),
+                "object" | "oldObject" | "request" | "params" | "variables" | "authorizer"
+                | "namespaceObject" => Style::new().fg(Color::LightBlue),
                 _ => Style::new(),
             }
         };
