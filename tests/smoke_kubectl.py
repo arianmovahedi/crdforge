@@ -172,6 +172,18 @@ def run_steps(tui):
     check(tui, tui.grid.has_text("view: documentation hidden"), "v cycles to off")
     tui.send("v")
     check(tui, tui.grid.has_text("view: documentation pane"), "v cycles back to help")
+    # ---- transient footer feedback: never lingers over the hint line
+    tui.send(UP)                 # any key dismisses the message
+    check(tui, tui.grid.has_text("↑↓ move · Enter edit")
+          and not tui.grid.has_text("view: documentation pane"),
+          "next key dismisses the footer message, hint line returns")
+    tui.send("c")
+    check(tui, tui.grid.has_text("documentation comments: OFF"),
+          "c shows its feedback in place of the hint")
+    tui.drain(4.5)               # outlive the 3-second message lifetime
+    check(tui, not tui.grid.has_text("documentation comments:")
+          and tui.grid.has_text("↑↓ move · Enter edit"),
+          "feedback expires on its own, hint line returns")
     tui.send("o")
     check(tui, tui.grid.has_text("choose an ecosystem"), "o queues the document, returns to the menu")
 
