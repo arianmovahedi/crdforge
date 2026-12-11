@@ -1480,7 +1480,7 @@ impl App {
                     Ok(()) => "✓ copied — paste it into your terminal".to_string(),
                     Err(e) => format!("copy failed: {e}"),
                 };
-                self.message = Some(msg);
+                self.say(msg);
                 self.kubectl = Some(k);
             }
             KOutcome::Run(cmd) => {

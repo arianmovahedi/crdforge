@@ -10,6 +10,10 @@ use std::collections::HashSet;
 use super::editors::{EditKind, EnumModal, ListModal, ListStage, Modal, TextModal};
 use super::kubectl::KubectlState;
 
+/// How long a transient footer message stays up before the key-hint line
+/// returns on its own.
+const MESSAGE_LIFETIME: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// Address of a node inside the value tree.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Seg {
@@ -125,7 +129,11 @@ pub struct App {
     pub doc_scroll: u16,
     pub gen: Option<GenState>,
     pub written: Option<String>,
+    /// transient footer feedback (action results, errors); expires on its
+    /// own and any key press brings the key-hint line back
     pub message: Option<String>,
+    /// when the current message expires (set together with `message`)
+    pub message_until: Option<std::time::Instant>,
     /// set when editing an imported manifest: default output path
     pub source_path: Option<String>,
     /// active search (`/` opens, Enter cycles matches, Esc closes)
@@ -173,6 +181,7 @@ impl App {
             gen: None,
             written: None,
             message: None,
+            message_until: None,
             source_path: None,
             search: None,
             last_query: None,
@@ -1015,6 +1024,24 @@ fn prefill(current: Option<&J>, default: Option<&str>) -> String {
 // key handling
 
 impl App {
+    /// Sets the transient footer message. It replaces the key-hint line,
+    /// expires on its own after [`MESSAGE_LIFETIME`], and any key press
+    /// clears it — the hint never stays hidden.
+    pub fn say(&mut self, msg: impl Into<String>) {
+        self.message = Some(msg.into());
+        self.message_until = Some(std::time::Instant::now() + MESSAGE_LIFETIME);
+    }
+
+    /// Drops an expired message (called from the run loop each tick).
+    pub fn expire_message(&mut self) {
+        if let Some(t) = self.message_until {
+            if std::time::Instant::now() >= t {
+                self.message = None;
+                self.message_until = None;
+            }
+        }
+    }
+
     pub fn on_key(&mut self, key: KeyEvent) {
         if key.kind != KeyEventKind::Press {
             return;
@@ -1023,6 +1050,10 @@ impl App {
             self.quit = true;
             return;
         }
+        // any key dismisses the footer message so the key-hint line returns;
+        // handlers that produce new feedback set a fresh one afterwards
+        self.message = None;
+        self.message_until = None;
         match self.screen {
             Screen::Menu => self.menu_key(key.code),
             Screen::Browser => {
@@ -1070,7 +1101,7 @@ impl App {
                 Some(MenuEntry::Kind(i)) => {
                     let key = crate::schema::BUNDLED[i].key;
                     if let Err(e) = self.select_crd(key) {
-                        self.message = Some(e.to_string());
+                        self.say(e.to_string());
                     }
                 }
                 Some(MenuEntry::Kubectl) => self.open_kubectl(),
@@ -1122,7 +1153,7 @@ impl App {
                     Some(MenuEntry::Kind(i)) => {
                         let key = crate::schema::BUNDLED[i].key;
                         if let Err(e) = self.select_crd(key) {
-                            self.message = Some(e.to_string());
+                            self.say(e.to_string());
                         }
                     }
                     Some(MenuEntry::Kubectl) => self.open_kubectl(),
@@ -1248,22 +1279,22 @@ impl App {
             }
             KeyCode::Char('c') => {
                 self.comments = !self.comments;
-                self.message = Some(if self.comments {
-                    "documentation comments: ON (included in the generated manifest)".into()
+                self.say(if self.comments {
+                    "documentation comments: ON (included in the generated manifest)"
                 } else {
-                    "documentation comments: OFF (clean manifest)".into()
+                    "documentation comments: OFF (clean manifest)"
                 });
             }
             KeyCode::Char('v') => {
                 self.doc_mode = self.doc_mode.next();
                 self.render_focus = false;
-                self.message = Some(match self.doc_mode {
-                    DocMode::Help => "view: documentation pane".into(),
+                self.say(match self.doc_mode {
+                    DocMode::Help => "view: documentation pane",
                     DocMode::Render => {
-                        "view: live YAML render of every open document (Tab scrolls)".into()
+                        "view: live YAML render of every open document (Tab scrolls)"
                     }
-                    DocMode::Hover => "view: help floats next to the selected option".into(),
-                    DocMode::Hidden => "view: documentation hidden".into(),
+                    DocMode::Hover => "view: help floats next to the selected option",
+                    DocMode::Hidden => "view: documentation hidden",
                 });
             }
             KeyCode::Tab if self.doc_mode == DocMode::Render => self.render_focus = true,
@@ -1318,10 +1349,10 @@ impl App {
     /// Opens the switcher when more than one document is open.
     fn open_docs_picker(&mut self) {
         if self.staged.is_empty() {
-            self.message = Some(if self.screen == Screen::Menu {
-                "no queued documents yet — open a kind, then press o to add another".into()
+            self.say(if self.screen == Screen::Menu {
+                "no queued documents yet — open a kind, then press o to add another"
             } else {
-                "only one document open — press o to queue it and start another".into()
+                "only one document open — press o to queue it and start another"
             });
             return;
         }
@@ -1400,7 +1431,7 @@ impl App {
             .and_then(|m| m.get("name"))
             .and_then(|v| v.as_str())
             .unwrap_or("(unnamed)");
-        self.message = Some(format!(
+        self.say(format!(
             "editing {} '{}' — {} documents open",
             self.crd.as_ref().map(|c| c.kind.as_str()).unwrap_or("?"),
             name,
@@ -1479,7 +1510,7 @@ impl App {
             None => match self.schema_search(&norm) {
                 Some(p) => p,
                 None => {
-                    self.message = Some(format!("no match for '{norm}'"));
+                    self.say(format!("no match for '{norm}'"));
                     return;
                 }
             },

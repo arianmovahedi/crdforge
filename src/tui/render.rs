@@ -298,10 +298,13 @@ fn draw_menu(f: &mut Frame, app: &App) {
     } else {
         "↑↓ select · Enter open · / search all kinds · q quit"
     };
-    f.render_widget(
-        Paragraph::new(Span::styled(hint, Style::new().dark_gray())),
-        chunks[2],
-    );
+    // transient feedback (load errors, picker hints) outranks the hint line
+    // and clears itself after a few seconds / the next key press
+    let footer = match &app.message {
+        Some(m) => Span::styled(format!(" {m}"), Style::new().fg(Color::Yellow)),
+        None => Span::styled(hint, Style::new().dark_gray()),
+    };
+    f.render_widget(Paragraph::new(footer), chunks[2]);
 }
 
 // ------------------------------------------------------------------

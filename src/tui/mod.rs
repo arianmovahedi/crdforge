@@ -48,7 +48,7 @@ fn run_inner(edit_file: Option<&std::path::Path>) -> Result<()> {
     if let Some(path) = edit_file {
         if let Err(e) = app.edit_file(path) {
             // show the error in the menu footer instead of dying in raw mode
-            app.message = Some(e.to_string());
+            app.say(e.to_string());
             app.screen = app::Screen::Menu;
         }
     }
@@ -57,6 +57,9 @@ fn run_inner(edit_file: Option<&std::path::Path>) -> Result<()> {
         if app.quit {
             break;
         }
+        // drop footer feedback that has outlived its welcome, so the
+        // key-hint line comes back on its own
+        app.expire_message();
         terminal.draw(|f| render::draw(f, &mut app))?;
         if event::poll(Duration::from_millis(100))? {
             if let Event::Key(key) = event::read()? {
