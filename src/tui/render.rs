@@ -53,6 +53,8 @@ fn section_color(name: &str) -> Color {
         "Capsule (multi-tenant Kubernetes)" => Color::LightYellow,
         "KEDA (event-driven autoscaler)" => Color::LightRed,
         "cert-manager" => Color::LightGreen,
+        "Prometheus Operator" => Color::Red,
+        "Jaeger" => Color::Cyan,
         _ => Color::White,
     }
 }

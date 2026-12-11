@@ -3,8 +3,9 @@
 //! source: CloudNativePG, the bank-vaults Vault operator, HashiCorp's Vault
 //! Secrets Operator, the Kubernetes Gateway API, Capsule, KEDA, cert-manager,
 //! Argo CD (core kinds plus the operator and its satellite projects), Kyverno
-//! (policy, declarative-policy and report kinds), and the native Kubernetes
-//! OpenAPI spec (extracted per-kind by [`crate::native`]).
+//! (policy, declarative-policy and report kinds), the Prometheus Operator
+//! (monitoring.coreos.com), the Jaeger operator (jaegertracing.io), and the
+//! native Kubernetes OpenAPI spec (extracted per-kind by [`crate::native`]).
 
 use anyhow::{Context, Result};
 use std::fs;
@@ -100,6 +101,19 @@ const FILES: &[(&str, &str)] = &[
     ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policyreport/wgpolicyk8s.io_clusterpolicyreports.yaml", "wgpolicyk8s.io_clusterpolicyreports.yaml"),
     ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/reports/reports.kyverno.io_ephemeralreports.yaml", "reports.kyverno.io_ephemeralreports.yaml"),
     ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/reports/reports.kyverno.io_clusterephemeralreports.yaml", "reports.kyverno.io_clusterephemeralreports.yaml"),
+    // Prometheus Operator — all ten monitoring.coreos.com CRDs
+    ("https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/monitoring.coreos.com_prometheuses.yaml", "monitoring.coreos.com_prometheuses.yaml"),
+    ("https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/monitoring.coreos.com_alertmanagers.yaml", "monitoring.coreos.com_alertmanagers.yaml"),
+    ("https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/monitoring.coreos.com_prometheusrules.yaml", "monitoring.coreos.com_prometheusrules.yaml"),
+    ("https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/monitoring.coreos.com_servicemonitors.yaml", "monitoring.coreos.com_servicemonitors.yaml"),
+    ("https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/monitoring.coreos.com_podmonitors.yaml", "monitoring.coreos.com_podmonitors.yaml"),
+    ("https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/monitoring.coreos.com_probes.yaml", "monitoring.coreos.com_probes.yaml"),
+    ("https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/monitoring.coreos.com_thanosrulers.yaml", "monitoring.coreos.com_thanosrulers.yaml"),
+    ("https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/monitoring.coreos.com_scrapeconfigs.yaml", "monitoring.coreos.com_scrapeconfigs.yaml"),
+    ("https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/monitoring.coreos.com_prometheusagents.yaml", "monitoring.coreos.com_prometheusagents.yaml"),
+    ("https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/monitoring.coreos.com_alertmanagerconfigs.yaml", "monitoring.coreos.com_alertmanagerconfigs.yaml"),
+    // Jaeger operator
+    ("https://raw.githubusercontent.com/jaegertracing/jaeger-operator/main/config/crd/bases/jaegertracing.io_jaegers.yaml", "jaegertracing.io_jaegers.yaml"),
 ];
 
 pub fn run(out: &Path) -> Result<()> {

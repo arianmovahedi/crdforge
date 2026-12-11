@@ -546,6 +546,9 @@ fn menu_sections_group_by_api_version() {
     assert_eq!(section("policies.kyverno.io/v1beta1"), "Kyverno");
     assert_eq!(section("wgpolicyk8s.io/v1alpha2"), "Kyverno");
     assert_eq!(section("reports.kyverno.io/v1"), "Kyverno");
+    assert_eq!(section("monitoring.coreos.com/v1"), "Prometheus Operator");
+    assert_eq!(section("monitoring.coreos.com/v1alpha1"), "Prometheus Operator");
+    assert_eq!(section("jaegertracing.io/v1"), "Jaeger");
     assert_eq!(section("v1"), "Native Kubernetes");
     assert_eq!(section("apps/v1"), "Native Kubernetes");
     // newly added native families land in "Native Kubernetes" too —
@@ -574,6 +577,8 @@ fn menu_sections_group_by_api_version() {
             "cert-manager",
             "ArgoCD",
             "Kyverno",
+            "Prometheus Operator",
+            "Jaeger",
         ]
     );
     // every registry entry appears in exactly one section
@@ -679,6 +684,116 @@ fn networking_and_admission_kinds_parse() {
             assert!(expr.description.contains("CEL"));
         }
         other => panic!("validations not an array: {other:?}"),
+    }
+}
+
+#[test]
+fn prometheus_operator_and_jaeger_crds_parse() {
+    // every monitoring.coreos.com kind opens with the right kind/version
+    for (key, kind, api) in [
+        ("prometheus", "Prometheus", "monitoring.coreos.com/v1"),
+        ("alertmanager", "Alertmanager", "monitoring.coreos.com/v1"),
+        ("prometheusrule", "PrometheusRule", "monitoring.coreos.com/v1"),
+        ("servicemonitor", "ServiceMonitor", "monitoring.coreos.com/v1"),
+        ("podmonitor", "PodMonitor", "monitoring.coreos.com/v1"),
+        ("probe", "Probe", "monitoring.coreos.com/v1"),
+        ("thanosruler", "ThanosRuler", "monitoring.coreos.com/v1"),
+        (
+            "scrapeconfig",
+            "ScrapeConfig",
+            "monitoring.coreos.com/v1alpha1",
+        ),
+        (
+            "prometheusagent",
+            "PrometheusAgent",
+            "monitoring.coreos.com/v1alpha1",
+        ),
+        (
+            "alertmanagerconfig",
+            "AlertmanagerConfig",
+            "monitoring.coreos.com/v1alpha1",
+        ),
+        ("jaeger", "Jaeger", "jaegertracing.io/v1"),
+    ] {
+        let crd = load_crd(key).unwrap();
+        assert_eq!(crd.kind, kind, "kind of {key}");
+        assert_eq!(crd.api_version, api, "apiVersion of {key}");
+    }
+
+    // Prometheus: documented replica count, and the monitors that feed it
+    let crd = load_crd("prometheus").unwrap();
+    let spec = child(&crd.root, "spec");
+    let replicas = child(spec, "replicas");
+    assert!(matches!(replicas.kind, FieldKind::Integer));
+    assert!(!replicas.description.is_empty());
+    let names: Vec<&str> = spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert!(names.contains(&"serviceMonitorSelector"));
+    assert!(names.contains(&"ruleSelector"));
+
+    // ServiceMonitor: endpoints array with an inner object
+    let crd = load_crd("servicemonitor").unwrap();
+    let spec = child(&crd.root, "spec");
+    match &child(spec, "endpoints").kind {
+        FieldKind::Array { item, .. } => {
+            let names: Vec<&str> = item
+                .object_children()
+                .unwrap()
+                .iter()
+                .map(|c| c.name.as_str())
+                .collect();
+            assert!(names.contains(&"port"));
+            assert!(names.contains(&"interval"));
+        }
+        other => panic!("endpoints not an array: {other:?}"),
+    }
+
+    // PrometheusRule: rule groups
+    let crd = load_crd("prometheusrule").unwrap();
+    let spec = child(&crd.root, "spec");
+    assert!(matches!(child(spec, "groups").kind, FieldKind::Array { .. }));
+
+    // ScrapeConfig: raw job_name + static configs
+    let crd = load_crd("scrapeconfig").unwrap();
+    let names: Vec<&str> = child(&crd.root, "spec")
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert!(names.contains(&"jobName"));
+    assert!(names.contains(&"staticConfigs"));
+
+    // PrometheusAgent: remote-write only
+    let crd = load_crd("prometheusagent").unwrap();
+    let names: Vec<&str> = child(&crd.root, "spec")
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert!(names.contains(&"remoteWrite"));
+
+    // Jaeger: deployment strategy plus its component subtrees
+    let crd = load_crd("jaeger").unwrap();
+    let spec = child(&crd.root, "spec");
+    assert!(matches!(child(spec, "strategy").kind, FieldKind::Str { .. }));
+    let names: Vec<&str> = spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    for expected in ["allInOne", "agent", "storage", "collector", "query"] {
+        assert!(names.contains(&expected), "jaeger spec.{expected}");
     }
 }
 

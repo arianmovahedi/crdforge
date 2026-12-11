@@ -60,9 +60,14 @@ def run_steps(tui):
     # ---------------------------------------------------- startup menu
     print("[1] startup menu: sections and the kubectl entry")
     tui.wait_for("crdforge")
+    check(tui, tui.grid.has_text("kubectl command builder"), "kubectl builder row on the menu")
     check(tui, tui.grid.has_text("Native Kubernetes"), "Native Kubernetes section listed")
     absent(tui, "Native Configuration", "no Native Configuration section")
-    check(tui, tui.grid.has_text("kubectl command builder"), "kubectl builder row on the menu")
+    check(tui, tui.grid.has_text("Prometheus Operator"), "Prometheus Operator section listed")
+    # the section list scrolls: walk down so the last section's row
+    # (Jaeger) comes into view
+    tui.send(DOWN * 11)
+    check(tui, tui.grid.has_text("Jaeger"), "Jaeger section listed")
 
     print("[2] search `kubectl` and open the wizard")
     tui.send("/")
@@ -153,8 +158,22 @@ def run_steps(tui):
           "review shows the jsonpath command")
     tui.send("q")
 
-    # ---------------------------------------------------- new native kinds
-    print("[5] a third-batch native kind opens")
+    # ---------------------------------------------------- new operator kinds
+    print("[5] the Prometheus Operator and Jaeger kinds open")
+    tui.send("/")
+    tui.send("servicemonitor")
+    tui.send(ENTER)
+    tui.wait_for("monitoring.coreos.com")
+    check(tui, tui.grid.has_text("ServiceMonitor") and tui.grid.has_text("monitoring.coreos.com/v1"),
+          "ServiceMonitor browser opens at monitoring.coreos.com/v1")
+    tui.send("o")                 # queue it, back to the menu
+    tui.send("/")
+    tui.send("jaeger")
+    tui.send(ENTER)
+    tui.wait_for("jaegertracing.io")
+    check(tui, tui.grid.has_text("Jaeger") and tui.grid.has_text("jaegertracing.io/v1"),
+          "Jaeger browser opens at jaegertracing.io/v1")
+    tui.send("o")                 # queue it too, back to the menu
     tui.send("/")
     tui.send("resourceclaim")
     tui.send(ENTER)

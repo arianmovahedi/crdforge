@@ -935,6 +935,85 @@ pub const BUNDLED: &[Bundled] = &[
         blurb: "Binds a MutatingAdmissionPolicy to matched resources with params",
         source: include_str!("../bundled/native_mutatingadmissionpolicybinding.yaml"),
     },
+    // ---- Prometheus Operator ----
+    Bundled {
+        key: "prometheus",
+        label: "Prometheus",
+        api_version: "monitoring.coreos.com/v1",
+        blurb: "Runs a highly available Prometheus server with its scrapes",
+        source: include_str!("../bundled/monitoring.coreos.com_prometheuses.yaml"),
+    },
+    Bundled {
+        key: "alertmanager",
+        label: "Alertmanager",
+        api_version: "monitoring.coreos.com/v1",
+        blurb: "Runs a highly available Alertmanager cluster for alert routing",
+        source: include_str!("../bundled/monitoring.coreos.com_alertmanagers.yaml"),
+    },
+    Bundled {
+        key: "prometheusrule",
+        label: "PrometheusRule",
+        api_version: "monitoring.coreos.com/v1",
+        blurb: "Alerting and recording rules for Prometheus",
+        source: include_str!("../bundled/monitoring.coreos.com_prometheusrules.yaml"),
+    },
+    Bundled {
+        key: "servicemonitor",
+        label: "ServiceMonitor",
+        api_version: "monitoring.coreos.com/v1",
+        blurb: "Scrapes Services matching label selectors for Prometheus",
+        source: include_str!("../bundled/monitoring.coreos.com_servicemonitors.yaml"),
+    },
+    Bundled {
+        key: "podmonitor",
+        label: "PodMonitor",
+        api_version: "monitoring.coreos.com/v1",
+        blurb: "Scrapes pods matching label selectors for Prometheus",
+        source: include_str!("../bundled/monitoring.coreos.com_podmonitors.yaml"),
+    },
+    Bundled {
+        key: "probe",
+        label: "Probe",
+        api_version: "monitoring.coreos.com/v1",
+        blurb: "Blackbox probes of static targets through the exporter",
+        source: include_str!("../bundled/monitoring.coreos.com_probes.yaml"),
+    },
+    Bundled {
+        key: "thanosruler",
+        label: "ThanosRuler",
+        api_version: "monitoring.coreos.com/v1",
+        blurb: "Runs a Thanos Ruler evaluating recording and alerting rules",
+        source: include_str!("../bundled/monitoring.coreos.com_thanosrulers.yaml"),
+    },
+    Bundled {
+        key: "scrapeconfig",
+        label: "ScrapeConfig",
+        api_version: "monitoring.coreos.com/v1alpha1",
+        blurb: "Extra scrape_config entries for a Prometheus",
+        source: include_str!("../bundled/monitoring.coreos.com_scrapeconfigs.yaml"),
+    },
+    Bundled {
+        key: "prometheusagent",
+        label: "PrometheusAgent",
+        api_version: "monitoring.coreos.com/v1alpha1",
+        blurb: "Agent-mode Prometheus: remote-write only, no local storage",
+        source: include_str!("../bundled/monitoring.coreos.com_prometheusagents.yaml"),
+    },
+    Bundled {
+        key: "alertmanagerconfig",
+        label: "AlertmanagerConfig",
+        api_version: "monitoring.coreos.com/v1alpha1",
+        blurb: "Namespaced alert routing rules merged into an Alertmanager",
+        source: include_str!("../bundled/monitoring.coreos.com_alertmanagerconfigs.yaml"),
+    },
+    // ---- Jaeger ----
+    Bundled {
+        key: "jaeger",
+        label: "Jaeger",
+        api_version: "jaegertracing.io/v1",
+        blurb: "Jaeger tracing deployment (allInOne, production or sidecar)",
+        source: include_str!("../bundled/jaegertracing.io_jaegers.yaml"),
+    },
 ];
 
 /// Section of the startup menu a resource belongs to, derived from its
@@ -956,6 +1035,10 @@ pub fn section(api_version: &str) -> &'static str {
         "KEDA (event-driven autoscaler)"
     } else if api_version.contains("cert-manager") {
         "cert-manager"
+    } else if api_version.contains("monitoring.coreos.com") {
+        "Prometheus Operator"
+    } else if api_version.contains("jaegertracing") {
+        "Jaeger"
     } else {
         "Native Kubernetes"
     }

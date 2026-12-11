@@ -8,7 +8,7 @@ from the published schemas.
 The startup menu is a two-level drill-down grouped by apiVersion: pick an
 ecosystem (**CloudNativePG**, **HashiCorp Vault**, **Native Kubernetes**,
 **Gateway API**, **Capsule**, **KEDA**, **cert-manager**, **ArgoCD**,
-**Kyverno**), then the kind — or
+**Kyverno**, **Prometheus Operator**, **Jaeger**), then the kind — or
 press `/` on any menu page to search kinds by name, blurb or apiVersion and
 jump straight in (exact name matches rank first). A dedicated **kubectl
 command builder** rides along on the menu: it assembles kubectl commands
@@ -146,6 +146,19 @@ run against your current context.
 | `ClusterPolicyReport` | wgpolicyk8s.io/v1alpha2 | Cluster-wide policy compliance results (wgpolicyk8s.io) |
 | `EphemeralReport` | reports.kyverno.io/v1 | Short-lived results of one policy evaluation |
 | `ClusterEphemeralReport` | reports.kyverno.io/v1 | Cluster-wide short-lived results of one policy evaluation |
+| **Prometheus Operator** | | |
+| `Prometheus` | monitoring.coreos.com/v1 | Runs a highly available Prometheus server with its scrapes |
+| `Alertmanager` | monitoring.coreos.com/v1 | Runs a highly available Alertmanager cluster for alert routing |
+| `PrometheusRule` | monitoring.coreos.com/v1 | Alerting and recording rules for Prometheus |
+| `ServiceMonitor` | monitoring.coreos.com/v1 | Scrapes Services matching label selectors for Prometheus |
+| `PodMonitor` | monitoring.coreos.com/v1 | Scrapes pods matching label selectors for Prometheus |
+| `Probe` | monitoring.coreos.com/v1 | Blackbox probes of static targets through the exporter |
+| `ThanosRuler` | monitoring.coreos.com/v1 | Runs a Thanos Ruler evaluating recording and alerting rules |
+| `ScrapeConfig` | monitoring.coreos.com/v1alpha1 | Extra scrape_config entries for a Prometheus |
+| `PrometheusAgent` | monitoring.coreos.com/v1alpha1 | Agent-mode Prometheus: remote-write only, no local storage |
+| `AlertmanagerConfig` | monitoring.coreos.com/v1alpha1 | Namespaced alert routing rules merged into an Alertmanager |
+| **Jaeger** | | |
+| `Jaeger` | jaegertracing.io/v1 | Jaeger tracing deployment (allInOne, production or sidecar) |
 
 The `ValidatingAdmissionPolicy` gets dedicated CEL support: its `expression`
 / `messageExpression` fields open a CEL editor with syntax highlighting, the
@@ -168,7 +181,8 @@ show types, structure and defaults; everything else is fully documented.
 
 1. **Pick a resource kind** from the sectioned startup menu (CloudNativePG /
    HashiCorp Vault / Native Kubernetes / Gateway API / Capsule / KEDA /
-   cert-manager / ArgoCD / Kyverno), or point the
+   cert-manager / ArgoCD / Kyverno / Prometheus Operator / Jaeger), or point
+   the
    tool at an existing
    manifest (`crdforge edit my-db.yaml`) to edit what you already have —
    including multi-document files: every `---`-separated document opens,
