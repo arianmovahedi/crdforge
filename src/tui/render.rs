@@ -14,7 +14,7 @@ use super::kubectl::{
     JSONPATH_CHEATSHEET, JSONPATH_CHOICE, JSONPATH_TEMPLATES,
 };
 use super::App;
-use crate::schema::{section, sections, FieldKind, BUNDLED};
+use crate::schema::{section_of, sections, FieldKind, BUNDLED};
 
 const HINT_BROWSER: &str =
     "↑↓ move · Enter edit · ← collapse · / search · x unset · d del · v view · o add doc · s docs · c comments · g gen · q quit";
@@ -55,6 +55,14 @@ fn section_color(name: &str) -> Color {
         "cert-manager" => Color::LightGreen,
         "Prometheus Operator" => Color::Red,
         "Jaeger" => Color::Cyan,
+        "Argo Rollouts" => Color::Indexed(172),
+        "Velero" => Color::Blue,
+        "Rook Ceph" => Color::Green,
+        "Elastic (ECK)" => Color::Indexed(208),
+        "Grafana Operator" => Color::Indexed(214),
+        "Loki Operator" => Color::Indexed(179),
+        "OpenTelemetry" => Color::Indexed(39),
+        "Cilium" => Color::Indexed(84),
         _ => Color::White,
     }
 }
@@ -238,9 +246,9 @@ fn draw_menu(f: &mut Frame, app: &App) {
                     sel_row = items.len();
                 }
                 let b = &BUNDLED[*i];
-                let color = section_color(section(b.api_version));
+                let color = section_color(section_of(b));
                 let section_tag = if app.menu_section.is_none() || app.menu_search.is_some() {
-                    format!("  · {}", section(b.api_version))
+                    format!("  · {}", section_of(b))
                 } else {
                     String::new()
                 };

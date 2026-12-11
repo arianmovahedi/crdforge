@@ -63,11 +63,17 @@ def run_steps(tui):
     check(tui, tui.grid.has_text("kubectl command builder"), "kubectl builder row on the menu")
     check(tui, tui.grid.has_text("Native Kubernetes"), "Native Kubernetes section listed")
     absent(tui, "Native Configuration", "no Native Configuration section")
-    check(tui, tui.grid.has_text("Prometheus Operator"), "Prometheus Operator section listed")
-    # the section list scrolls: walk down so the last section's row
-    # (Jaeger) comes into view
+    check(tui, tui.grid.has_text("Argo Rollouts"), "Argo Rollouts section listed")
+    # the section list scrolls: walk the selection down so the later
+    # sections come into view (item 11 = Prometheus Operator, 12 = Jaeger,
+    # 19 = Cilium)
     tui.send(DOWN * 11)
+    check(tui, tui.grid.has_text("Prometheus Operator"), "Prometheus Operator section listed")
+    tui.send(DOWN)
     check(tui, tui.grid.has_text("Jaeger"), "Jaeger section listed")
+    tui.send(DOWN * 7)
+    check(tui, tui.grid.has_text("Velero"), "Velero section listed")
+    check(tui, tui.grid.has_text("Cilium"), "Cilium section listed (last row)")
 
     print("[2] search `kubectl` and open the wizard")
     tui.send("/")
@@ -209,6 +215,25 @@ def run_steps(tui):
           "feedback expires on its own, hint line returns")
     tui.send("o")
     check(tui, tui.grid.has_text("choose an ecosystem"), "o queues the document, returns to the menu")
+
+    # ---------------------------------------------------- the new operators
+    print("[6b] new ecosystems: Rollout and LokiStack open through search")
+    tui.send("/")
+    tui.send("rollout")
+    check(tui, tui.grid.has_text("Argo Rollouts"),
+          "search results tag Rollout kinds as Argo Rollouts (not ArgoCD)")
+    tui.send(ENTER)
+    tui.wait_for("argoproj.io/v1alpha1")
+    check(tui, tui.grid.has_text("Rollout") and tui.grid.has_text("argoproj.io/v1alpha1"),
+          "Rollout browser opens at argoproj.io/v1alpha1")
+    tui.send("o")                 # queue it, back to the menu
+    tui.send("/")
+    tui.send("lokistack")
+    tui.send(ENTER)
+    tui.wait_for("loki.grafana.com/v1")
+    check(tui, tui.grid.has_text("LokiStack") and tui.grid.has_text("loki.grafana.com/v1"),
+          "LokiStack browser opens at loki.grafana.com/v1")
+    tui.send("o")                 # queue it too, back to the menu
 
     # ---------------------------------------------------- layout toggle (f)
     print("[7] layout toggle f: full terminal / centered")

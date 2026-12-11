@@ -635,6 +635,49 @@ pub const BUNDLED: &[Bundled] = &[
         blurb: "Argo CD image-updater controller configuration",
         source: include_str!("../bundled/argocd-image-updater.argoproj.io_imageupdaters.yaml"),
     },
+    // ---- Argo Rollouts ----
+    Bundled {
+        key: "rollout",
+        label: "Rollout",
+        api_version: "argoproj.io/v1alpha1",
+        blurb: "Progressive delivery: canary or blue-green replacement for a Deployment",
+        source: include_str!("../bundled/argoproj.io_rollouts.yaml"),
+    },
+    Bundled {
+        key: "analysisrun",
+        label: "AnalysisRun",
+        api_version: "argoproj.io/v1alpha1",
+        blurb: "One execution of an AnalysisTemplate's metric queries",
+        source: include_str!("../bundled/argoproj.io_analysisruns.yaml"),
+    },
+    Bundled {
+        key: "analysistemplate",
+        label: "AnalysisTemplate",
+        api_version: "argoproj.io/v1alpha1",
+        blurb: "Reusable metric queries that gate a rollout",
+        source: include_str!("../bundled/argoproj.io_analysistemplates.yaml"),
+    },
+    Bundled {
+        key: "clusteranalysistemplate",
+        label: "ClusterAnalysisTemplate",
+        api_version: "argoproj.io/v1alpha1",
+        blurb: "Cluster-wide reusable metric queries for rollouts",
+        source: include_str!("../bundled/argoproj.io_clusteranalysistemplates.yaml"),
+    },
+    Bundled {
+        key: "experiment",
+        label: "Experiment",
+        api_version: "argoproj.io/v1alpha1",
+        blurb: "Runs template replicas for a limited time (A/B testing steps)",
+        source: include_str!("../bundled/argoproj.io_experiments.yaml"),
+    },
+    Bundled {
+        key: "rolloutplugin",
+        label: "RolloutPlugin",
+        api_version: "argoproj.io/v1alpha1",
+        blurb: "Traffic-routing plugin script referenced by a Rollout",
+        source: include_str!("../bundled/argoproj.io_rolloutplugins.yaml"),
+    },
     // ---- Kyverno: policy kinds (kyverno.io) ----
     Bundled {
         key: "clusterpolicy",
@@ -1014,6 +1057,580 @@ pub const BUNDLED: &[Bundled] = &[
         blurb: "Jaeger tracing deployment (allInOne, production or sidecar)",
         source: include_str!("../bundled/jaegertracing.io_jaegers.yaml"),
     },
+    // ---- Velero ----
+    Bundled {
+        key: "velerobackup",
+        label: "Backup",
+        api_version: "velero.io/v1",
+        blurb: "Point-in-time backup of the selected Kubernetes resources",
+        source: include_str!("../bundled/velero.io_backups.yaml"),
+    },
+    Bundled {
+        key: "restore",
+        label: "Restore",
+        api_version: "velero.io/v1",
+        blurb: "Restores backed-up resources into the cluster",
+        source: include_str!("../bundled/velero.io_restores.yaml"),
+    },
+    Bundled {
+        key: "schedule",
+        label: "Schedule",
+        api_version: "velero.io/v1",
+        blurb: "Cron schedule creating recurring Backups",
+        source: include_str!("../bundled/velero.io_schedules.yaml"),
+    },
+    Bundled {
+        key: "backupstoragelocation",
+        label: "BackupStorageLocation",
+        api_version: "velero.io/v1",
+        blurb: "Where backups and snapshots are persisted (S3, Azure, GCP…)",
+        source: include_str!("../bundled/velero.io_backupstoragelocations.yaml"),
+    },
+    Bundled {
+        key: "volumesnapshotlocation",
+        label: "VolumeSnapshotLocation",
+        api_version: "velero.io/v1",
+        blurb: "Where volume snapshots are created",
+        source: include_str!("../bundled/velero.io_volumesnapshotlocations.yaml"),
+    },
+    Bundled {
+        key: "backuprepository",
+        label: "BackupRepository",
+        api_version: "velero.io/v1",
+        blurb: "Storage repository for pod volume backups",
+        source: include_str!("../bundled/velero.io_backuprepositories.yaml"),
+    },
+    Bundled {
+        key: "deletebackuprequest",
+        label: "DeleteBackupRequest",
+        api_version: "velero.io/v1",
+        blurb: "Requests deletion of a backup and its snapshots",
+        source: include_str!("../bundled/velero.io_deletebackuprequests.yaml"),
+    },
+    Bundled {
+        key: "downloadrequest",
+        label: "DownloadRequest",
+        api_version: "velero.io/v1",
+        blurb: "Requests a downloadable backup artifact URL",
+        source: include_str!("../bundled/velero.io_downloadrequests.yaml"),
+    },
+    Bundled {
+        key: "podvolumebackup",
+        label: "PodVolumeBackup",
+        api_version: "velero.io/v1",
+        blurb: "Backs up a pod volume into the backup repository",
+        source: include_str!("../bundled/velero.io_podvolumebackups.yaml"),
+    },
+    Bundled {
+        key: "podvolumerestore",
+        label: "PodVolumeRestore",
+        api_version: "velero.io/v1",
+        blurb: "Restores a pod volume from the backup repository",
+        source: include_str!("../bundled/velero.io_podvolumerestores.yaml"),
+    },
+    Bundled {
+        key: "serverstatusrequest",
+        label: "ServerStatusRequest",
+        api_version: "velero.io/v1",
+        blurb: "Probes the Velero server for its plugin status",
+        source: include_str!("../bundled/velero.io_serverstatusrequests.yaml"),
+    },
+    Bundled {
+        key: "dataupload",
+        label: "DataUpload",
+        api_version: "velero.io/v2alpha1",
+        blurb: "Internal request moving backup data to a repository",
+        source: include_str!("../bundled/velero.io_datauploads.yaml"),
+    },
+    Bundled {
+        key: "datadownload",
+        label: "DataDownload",
+        api_version: "velero.io/v2alpha1",
+        blurb: "Internal request moving restore data from a repository",
+        source: include_str!("../bundled/velero.io_datadownloads.yaml"),
+    },
+    // ---- Rook Ceph ----
+    Bundled {
+        key: "cephcluster",
+        label: "CephCluster",
+        api_version: "ceph.rook.io/v1",
+        blurb: "A Ceph cluster: mons, mgrs, OSDs and its storage",
+        source: include_str!("../bundled/ceph.rook.io_cephclusters.yaml"),
+    },
+    Bundled {
+        key: "cephblockpool",
+        label: "CephBlockPool",
+        api_version: "ceph.rook.io/v1",
+        blurb: "Replicated or erasure-coded Ceph RBD pool",
+        source: include_str!("../bundled/ceph.rook.io_cephblockpools.yaml"),
+    },
+    Bundled {
+        key: "cephblockpoolradosnamespace",
+        label: "CephBlockPoolRadosNamespace",
+        api_version: "ceph.rook.io/v1",
+        blurb: "Rados namespace slice of a CephBlockPool",
+        source: include_str!("../bundled/ceph.rook.io_cephblockpoolradosnamespaces.yaml"),
+    },
+    Bundled {
+        key: "cephfilesystem",
+        label: "CephFilesystem",
+        api_version: "ceph.rook.io/v1",
+        blurb: "CephFS file system with its data and metadata pools",
+        source: include_str!("../bundled/ceph.rook.io_cephfilesystems.yaml"),
+    },
+    Bundled {
+        key: "cephfilesystemmirror",
+        label: "CephFilesystemMirror",
+        api_version: "ceph.rook.io/v1",
+        blurb: "Mirrors a CephFS to a remote Ceph cluster",
+        source: include_str!("../bundled/ceph.rook.io_cephfilesystemmirrors.yaml"),
+    },
+    Bundled {
+        key: "cephfilesystemsubvolumegroup",
+        label: "CephFilesystemSubVolumeGroup",
+        api_version: "ceph.rook.io/v1",
+        blurb: "SubVolume group of a CephFS file system",
+        source: include_str!("../bundled/ceph.rook.io_cephfilesystemsubvolumegroups.yaml"),
+    },
+    Bundled {
+        key: "cephnfs",
+        label: "CephNFS",
+        api_version: "ceph.rook.io/v1",
+        blurb: "NFS-Ganesha server exporting CephFS volumes",
+        source: include_str!("../bundled/ceph.rook.io_cephnfses.yaml"),
+    },
+    Bundled {
+        key: "cephnvmeofgateway",
+        label: "CephNVMeOFGateway",
+        api_version: "ceph.rook.io/v1",
+        blurb: "NVMe-oF gateway onto a Ceph RBD pool",
+        source: include_str!("../bundled/ceph.rook.io_cephnvmeofgateways.yaml"),
+    },
+    Bundled {
+        key: "cephobjectstore",
+        label: "CephObjectStore",
+        api_version: "ceph.rook.io/v1",
+        blurb: "Ceph RGW object store with its pools",
+        source: include_str!("../bundled/ceph.rook.io_cephobjectstores.yaml"),
+    },
+    Bundled {
+        key: "cephobjectstoreuser",
+        label: "CephObjectStoreUser",
+        api_version: "ceph.rook.io/v1",
+        blurb: "RGW user credentials for a CephObjectStore",
+        source: include_str!("../bundled/ceph.rook.io_cephobjectstoreusers.yaml"),
+    },
+    Bundled {
+        key: "cephobjectstoreaccount",
+        label: "CephObjectStoreAccount",
+        api_version: "ceph.rook.io/v1",
+        blurb: "RGW account bound to a CephObjectStore user",
+        source: include_str!("../bundled/ceph.rook.io_cephobjectstoreaccounts.yaml"),
+    },
+    Bundled {
+        key: "cephobjectzone",
+        label: "CephObjectZone",
+        api_version: "ceph.rook.io/v1",
+        blurb: "Zone of a multisite Ceph object store",
+        source: include_str!("../bundled/ceph.rook.io_cephobjectzones.yaml"),
+    },
+    Bundled {
+        key: "cephobjectzonegroup",
+        label: "CephObjectZoneGroup",
+        api_version: "ceph.rook.io/v1",
+        blurb: "Zone group of a multisite Ceph object store",
+        source: include_str!("../bundled/ceph.rook.io_cephobjectzonegroups.yaml"),
+    },
+    Bundled {
+        key: "cephobjectrealm",
+        label: "CephObjectRealm",
+        api_version: "ceph.rook.io/v1",
+        blurb: "Realm of a multisite Ceph object store",
+        source: include_str!("../bundled/ceph.rook.io_cephobjectrealms.yaml"),
+    },
+    Bundled {
+        key: "cephrbdmirror",
+        label: "CephRBDMirror",
+        api_version: "ceph.rook.io/v1",
+        blurb: "Mirrors RBD images to a remote Ceph cluster",
+        source: include_str!("../bundled/ceph.rook.io_cephrbdmirrors.yaml"),
+    },
+    Bundled {
+        key: "cephclient",
+        label: "CephClient",
+        api_version: "ceph.rook.io/v1",
+        blurb: "Ceph credentials for a user or service account",
+        source: include_str!("../bundled/ceph.rook.io_cephclients.yaml"),
+    },
+    Bundled {
+        key: "cephbucketnotification",
+        label: "CephBucketNotification",
+        api_version: "ceph.rook.io/v1",
+        blurb: "S3-style notification when a bucket object changes",
+        source: include_str!("../bundled/ceph.rook.io_cephbucketnotifications.yaml"),
+    },
+    Bundled {
+        key: "cephbuckettopic",
+        label: "CephBucketTopic",
+        api_version: "ceph.rook.io/v1",
+        blurb: "Topic endpoint delivering CephBucketNotifications",
+        source: include_str!("../bundled/ceph.rook.io_cephbuckettopics.yaml"),
+    },
+    Bundled {
+        key: "cephcosidriver",
+        label: "CephCOSIDriver",
+        api_version: "ceph.rook.io/v1",
+        blurb: "COSI driver sidecar serving object bucket claims",
+        source: include_str!("../bundled/ceph.rook.io_cephcosidrivers.yaml"),
+    },
+    Bundled {
+        key: "objectbucketclaim",
+        label: "ObjectBucketClaim",
+        api_version: "objectbucket.io/v1alpha1",
+        blurb: "Provisions and claims an object bucket (S3-style)",
+        source: include_str!("../bundled/objectbucket.io_objectbucketclaims.yaml"),
+    },
+    Bundled {
+        key: "objectbucket",
+        label: "ObjectBucket",
+        api_version: "objectbucket.io/v1alpha1",
+        blurb: "Provisioned object bucket bound to a claim",
+        source: include_str!("../bundled/objectbucket.io_objectbuckets.yaml"),
+    },
+    // ---- Elastic (ECK) ----
+    Bundled {
+        key: "elasticsearch",
+        label: "Elasticsearch",
+        api_version: "elasticsearch.k8s.elastic.co/v1",
+        blurb: "Elasticsearch cluster with its node sets and storage",
+        source: include_str!("../bundled/elasticsearch.k8s.elastic.co_elasticsearches.yaml"),
+    },
+    Bundled {
+        key: "kibana",
+        label: "Kibana",
+        api_version: "kibana.k8s.elastic.co/v1",
+        blurb: "Kibana instance connected to an Elasticsearch",
+        source: include_str!("../bundled/kibana.k8s.elastic.co_kibanas.yaml"),
+    },
+    Bundled {
+        key: "agent",
+        label: "Agent",
+        api_version: "agent.k8s.elastic.co/v1alpha1",
+        blurb: "Elastic Agent fleet shipping data to the stack",
+        source: include_str!("../bundled/agent.k8s.elastic.co_agents.yaml"),
+    },
+    Bundled {
+        key: "apmserver",
+        label: "ApmServer",
+        api_version: "apm.k8s.elastic.co/v1",
+        blurb: "APM server receiving traces from instrumented apps",
+        source: include_str!("../bundled/apm.k8s.elastic.co_apmservers.yaml"),
+    },
+    Bundled {
+        key: "beat",
+        label: "Beat",
+        api_version: "beat.k8s.elastic.co/v1beta1",
+        blurb: "Beat shipper (Filebeat, Metricbeat…) harvesting data",
+        source: include_str!("../bundled/beat.k8s.elastic.co_beats.yaml"),
+    },
+    Bundled {
+        key: "logstash",
+        label: "Logstash",
+        api_version: "logstash.k8s.elastic.co/v1alpha1",
+        blurb: "Logstash pipeline ingesting and transforming data",
+        source: include_str!("../bundled/logstash.k8s.elastic.co_logstashes.yaml"),
+    },
+    Bundled {
+        key: "enterprisesearch",
+        label: "EnterpriseSearch",
+        api_version: "enterprisesearch.k8s.elastic.co/v1",
+        blurb: "Elastic Enterprise Search (end-of-life 2024, listed for reference)",
+        source: include_str!("../bundled/enterprisesearch.k8s.elastic.co_enterprisesearches.yaml"),
+    },
+    Bundled {
+        key: "elasticmapsserver",
+        label: "ElasticMapsServer",
+        api_version: "maps.k8s.elastic.co/v1alpha1",
+        blurb: "Elastic Maps Server rendering map layers",
+        source: include_str!("../bundled/maps.k8s.elastic.co_elasticmapsservers.yaml"),
+    },
+    Bundled {
+        key: "elasticsearchautoscaler",
+        label: "ElasticsearchAutoscaler",
+        api_version: "autoscaling.k8s.elastic.co/v1alpha1",
+        blurb: "Autoscaling policy for an Elasticsearch node set",
+        source: include_str!("../bundled/autoscaling.k8s.elastic.co_elasticsearchautoscalers.yaml"),
+    },
+    Bundled {
+        key: "stackconfigpolicy",
+        label: "StackConfigPolicy",
+        api_version: "stackconfigpolicy.k8s.elastic.co/v1alpha1",
+        blurb: "Secure default settings applied across the stack",
+        source: include_str!("../bundled/stackconfigpolicy.k8s.elastic.co_stackconfigpolicies.yaml"),
+    },
+    Bundled {
+        key: "packageregistry",
+        label: "PackageRegistry",
+        api_version: "packageregistry.k8s.elastic.co/v1alpha1",
+        blurb: "Elastic Package Registry serving integration packages",
+        source: include_str!("../bundled/packageregistry.k8s.elastic.co_packageregistries.yaml"),
+    },
+    Bundled {
+        key: "autoopsagentpolicy",
+        label: "AutoOpsAgentPolicy",
+        api_version: "autoops.k8s.elastic.co/v1alpha1",
+        blurb: "AutoOps policy enforced through an Elastic Agent",
+        source: include_str!("../bundled/autoops.k8s.elastic.co_autoopsagentpolicies.yaml"),
+    },
+    // ---- Grafana Operator ----
+    Bundled {
+        key: "grafana",
+        label: "Grafana",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Grafana instance deployed and managed by the operator",
+        source: include_str!("../bundled/grafana.integreatly.org_grafanas.yaml"),
+    },
+    Bundled {
+        key: "grafanadashboard",
+        label: "GrafanaDashboard",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Dashboard JSON imported into a Grafana",
+        source: include_str!("../bundled/grafana.integreatly.org_grafanadashboards.yaml"),
+    },
+    Bundled {
+        key: "grafanadatasource",
+        label: "GrafanaDatasource",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Data source (Prometheus, Loki…) imported into Grafana",
+        source: include_str!("../bundled/grafana.integreatly.org_grafanadatasources.yaml"),
+    },
+    Bundled {
+        key: "grafanaalertrulegroup",
+        label: "GrafanaAlertRuleGroup",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Alert rule group with its evaluated expressions",
+        source: include_str!("../bundled/grafana.integreatly.org_grafanaalertrulegroups.yaml"),
+    },
+    Bundled {
+        key: "grafanacontactpoint",
+        label: "GrafanaContactPoint",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Notification receiver for fired alerts",
+        source: include_str!("../bundled/grafana.integreatly.org_grafanacontactpoints.yaml"),
+    },
+    Bundled {
+        key: "grafanafolder",
+        label: "GrafanaFolder",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Dashboard folder created in a Grafana",
+        source: include_str!("../bundled/grafana.integreatly.org_grafanafolders.yaml"),
+    },
+    Bundled {
+        key: "grafanalibrarypanel",
+        label: "GrafanaLibraryPanel",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Reusable panel imported into Grafana",
+        source: include_str!("../bundled/grafana.integreatly.org_grafanalibrarypanels.yaml"),
+    },
+    Bundled {
+        key: "grafanamanifest",
+        label: "GrafanaManifest",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Raw Grafana resource applied through the operator",
+        source: include_str!("../bundled/grafana.integreatly.org_grafanamanifests.yaml"),
+    },
+    Bundled {
+        key: "grafanamutetiming",
+        label: "GrafanaMuteTiming",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Interval during which notifications are muted",
+        source: include_str!("../bundled/grafana.integreatly.org_grafanamutetimings.yaml"),
+    },
+    Bundled {
+        key: "grafananotificationpolicy",
+        label: "GrafanaNotificationPolicy",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Root notification routing policy",
+        source: include_str!("../bundled/grafana.integreatly.org_grafananotificationpolicies.yaml"),
+    },
+    Bundled {
+        key: "grafananotificationpolicyroute",
+        label: "GrafanaNotificationPolicyRoute",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Nested route in the notification policy tree",
+        source: include_str!("../bundled/grafana.integreatly.org_grafananotificationpolicyroutes.yaml"),
+    },
+    Bundled {
+        key: "grafananotificationtemplate",
+        label: "GrafanaNotificationTemplate",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Go template for notification message content",
+        source: include_str!("../bundled/grafana.integreatly.org_grafananotificationtemplates.yaml"),
+    },
+    Bundled {
+        key: "grafanaserviceaccount",
+        label: "GrafanaServiceAccount",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Grafana service account with its tokens",
+        source: include_str!("../bundled/grafana.integreatly.org_grafanaserviceaccounts.yaml"),
+    },
+    Bundled {
+        key: "grafanasilence",
+        label: "GrafanaSilence",
+        api_version: "grafana.integreatly.org/v1beta1",
+        blurb: "Silences alerts matching labels for a period",
+        source: include_str!("../bundled/grafana.integreatly.org_grafanasilences.yaml"),
+    },
+    // ---- Loki Operator ----
+    Bundled {
+        key: "lokistack",
+        label: "LokiStack",
+        api_version: "loki.grafana.com/v1",
+        blurb: "Scalable Loki log aggregation with storage and ruler",
+        source: include_str!("../bundled/loki.grafana.com_lokistacks.yaml"),
+    },
+    Bundled {
+        key: "alertingrule",
+        label: "AlertingRule",
+        api_version: "loki.grafana.com/v1",
+        blurb: "Alerting rules evaluated by the Loki ruler",
+        source: include_str!("../bundled/loki.grafana.com_alertingrules.yaml"),
+    },
+    Bundled {
+        key: "recordingrule",
+        label: "RecordingRule",
+        api_version: "loki.grafana.com/v1",
+        blurb: "Recording rules producing new Loki metrics",
+        source: include_str!("../bundled/loki.grafana.com_recordingrules.yaml"),
+    },
+    Bundled {
+        key: "rulerconfig",
+        label: "RulerConfig",
+        api_version: "loki.grafana.com/v1",
+        blurb: "External URL and tenant limits for rule evaluation",
+        source: include_str!("../bundled/loki.grafana.com_rulerconfigs.yaml"),
+    },
+    // ---- OpenTelemetry ----
+    Bundled {
+        key: "opentelemetrycollector",
+        label: "OpenTelemetryCollector",
+        api_version: "opentelemetry.io/v1beta1",
+        blurb: "OTel collector pipeline: receivers, processors, exporters",
+        source: include_str!("../bundled/opentelemetry.io_opentelemetrycollectors.yaml"),
+    },
+    Bundled {
+        key: "targetallocator",
+        label: "TargetAllocator",
+        api_version: "opentelemetry.io/v1alpha1",
+        blurb: "Distributes scrape targets across collector shards",
+        source: include_str!("../bundled/opentelemetry.io_targetallocators.yaml"),
+    },
+    Bundled {
+        key: "opampbridge",
+        label: "OpAMPBridge",
+        api_version: "opentelemetry.io/v1alpha1",
+        blurb: "OpAMP bridge managing collectors remotely",
+        source: include_str!("../bundled/opentelemetry.io_opampbridges.yaml"),
+    },
+    // ---- Cilium ----
+    Bundled {
+        key: "ciliumnetworkpolicy",
+        label: "CiliumNetworkPolicy",
+        api_version: "cilium.io/v2",
+        blurb: "L3/L4/L7 policy with identity-based rules",
+        source: include_str!("../bundled/cilium.io_ciliumnetworkpolicies.yaml"),
+    },
+    Bundled {
+        key: "ciliumclusterwidenetworkpolicy",
+        label: "CiliumClusterwideNetworkPolicy",
+        api_version: "cilium.io/v2",
+        blurb: "Cluster-wide identity-based network policy",
+        source: include_str!("../bundled/cilium.io_ciliumclusterwidenetworkpolicies.yaml"),
+    },
+    Bundled {
+        key: "ciliumcidrgroup",
+        label: "CiliumCIDRGroup",
+        api_version: "cilium.io/v2",
+        blurb: "Named CIDR set referenced by policies",
+        source: include_str!("../bundled/cilium.io_ciliumcidrgroups.yaml"),
+    },
+    Bundled {
+        key: "ciliumlocalredirectpolicy",
+        label: "CiliumLocalRedirectPolicy",
+        api_version: "cilium.io/v2",
+        blurb: "Redirects local traffic to a frontend/backend",
+        source: include_str!("../bundled/cilium.io_ciliumlocalredirectpolicies.yaml"),
+    },
+    Bundled {
+        key: "ciliumegressgatewaypolicy",
+        label: "CiliumEgressGatewayPolicy",
+        api_version: "cilium.io/v2",
+        blurb: "Routes egress traffic through a gateway node",
+        source: include_str!("../bundled/cilium.io_ciliumegressgatewaypolicies.yaml"),
+    },
+    Bundled {
+        key: "ciliumloadbalancerippool",
+        label: "CiliumLoadBalancerIPPool",
+        api_version: "cilium.io/v2",
+        blurb: "IP pool Service load balancers allocate from",
+        source: include_str!("../bundled/cilium.io_ciliumloadbalancerippools.yaml"),
+    },
+    Bundled {
+        key: "ciliumbgpadvertisement",
+        label: "CiliumBGPAdvertisement",
+        api_version: "cilium.io/v2",
+        blurb: "BGP prefixes advertised by a peering policy",
+        source: include_str!("../bundled/cilium.io_ciliumbgpadvertisements.yaml"),
+    },
+    Bundled {
+        key: "ciliumbgpclusterconfig",
+        label: "CiliumBGPClusterConfig",
+        api_version: "cilium.io/v2",
+        blurb: "BGP peers and protocol options for the cluster",
+        source: include_str!("../bundled/cilium.io_ciliumbgpclusterconfigs.yaml"),
+    },
+    Bundled {
+        key: "ciliumbgppeerconfig",
+        label: "CiliumBGPPeerConfig",
+        api_version: "cilium.io/v2",
+        blurb: "Per-peer BGP options (timers, auth, families)",
+        source: include_str!("../bundled/cilium.io_ciliumbgppeerconfigs.yaml"),
+    },
+    Bundled {
+        key: "ciliumbgpnodeconfig",
+        label: "CiliumBGPNodeConfig",
+        api_version: "cilium.io/v2",
+        blurb: "Per-node BGP configuration (operator-managed)",
+        source: include_str!("../bundled/cilium.io_ciliumbgpnodeconfigs.yaml"),
+    },
+    Bundled {
+        key: "ciliumbgpnodeconfigoverride",
+        label: "CiliumBGPNodeConfigOverride",
+        api_version: "cilium.io/v2",
+        blurb: "Node-specific overrides of the BGP configuration",
+        source: include_str!("../bundled/cilium.io_ciliumbgpnodeconfigoverrides.yaml"),
+    },
+    Bundled {
+        key: "ciliumclusterwideenvoyconfig",
+        label: "CiliumClusterwideEnvoyConfig",
+        api_version: "cilium.io/v2",
+        blurb: "Cluster-wide Envoy listeners and routes",
+        source: include_str!("../bundled/cilium.io_ciliumclusterwideenvoyconfigs.yaml"),
+    },
+    Bundled {
+        key: "ciliumenvoyconfig",
+        label: "CiliumEnvoyConfig",
+        api_version: "cilium.io/v2",
+        blurb: "Namespaced Envoy listeners, routes and clusters",
+        source: include_str!("../bundled/cilium.io_ciliumenvoyconfigs.yaml"),
+    },
+    Bundled {
+        key: "ciliumnodeconfig",
+        label: "CiliumNodeConfig",
+        api_version: "cilium.io/v2",
+        blurb: "Per-node Cilium configuration overrides",
+        source: include_str!("../bundled/cilium.io_ciliumnodeconfigs.yaml"),
+    },
 ];
 
 /// Section of the startup menu a resource belongs to, derived from its
@@ -1039,9 +1656,41 @@ pub fn section(api_version: &str) -> &'static str {
         "Prometheus Operator"
     } else if api_version.contains("jaegertracing") {
         "Jaeger"
+    } else if api_version.contains("velero.io") {
+        "Velero"
+    } else if api_version.contains("ceph.rook.io") || api_version.contains("objectbucket.io") {
+        "Rook Ceph"
+    } else if api_version.contains("elastic.co") {
+        "Elastic (ECK)"
+    } else if api_version.contains("grafana.integreatly") {
+        "Grafana Operator"
+    } else if api_version.contains("loki.grafana") {
+        "Loki Operator"
+    } else if api_version.contains("opentelemetry.io") {
+        "OpenTelemetry"
+    } else if api_version.contains("cilium.io") {
+        "Cilium"
     } else {
         "Native Kubernetes"
     }
+}
+
+/// The section a registry entry belongs to. The apiVersion alone cannot tell
+/// Argo Rollouts kinds from ArgoCD's — both live in argoproj.io/v1alpha1 —
+/// so a key-level override table is consulted first.
+pub fn section_of(b: &Bundled) -> &'static str {
+    const SECTION_KEYS: &[(&str, &str)] = &[
+        ("rollout", "Argo Rollouts"),
+        ("analysisrun", "Argo Rollouts"),
+        ("analysistemplate", "Argo Rollouts"),
+        ("clusteranalysistemplate", "Argo Rollouts"),
+        ("experiment", "Argo Rollouts"),
+        ("rolloutplugin", "Argo Rollouts"),
+    ];
+    if let Some((_, name)) = SECTION_KEYS.iter().find(|(k, _)| *k == b.key) {
+        return name;
+    }
+    section(b.api_version)
 }
 
 /// The drill-down menu: each ecosystem in registry order with the indices of
@@ -1049,7 +1698,7 @@ pub fn section(api_version: &str) -> &'static str {
 pub fn sections() -> Vec<(&'static str, Vec<usize>)> {
     let mut out: Vec<(&'static str, Vec<usize>)> = Vec::new();
     for (i, b) in BUNDLED.iter().enumerate() {
-        let s = section(b.api_version);
+        let s = section_of(b);
         match out.iter_mut().find(|(name, _)| *name == s) {
             Some((_, items)) => items.push(i),
             None => out.push((s, vec![i])),

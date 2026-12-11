@@ -7,8 +7,10 @@ from the published schemas.
 
 The startup menu is a two-level drill-down grouped by apiVersion: pick an
 ecosystem (**CloudNativePG**, **HashiCorp Vault**, **Native Kubernetes**,
-**Gateway API**, **Capsule**, **KEDA**, **cert-manager**, **ArgoCD**,
-**Kyverno**, **Prometheus Operator**, **Jaeger**), then the kind — or
+**Gateway API**, **Capsule**, **KEDA**, **cert-manager**, **ArgoCD**, **Argo
+Rollouts**, **Kyverno**, **Prometheus Operator**, **Jaeger**, **Velero**,
+**Rook Ceph**, **Elastic (ECK)**, **Grafana Operator**, **Loki Operator**,
+**OpenTelemetry**, **Cilium**), then the kind — or
 press `/` on any menu page to search kinds by name, blurb or apiVersion and
 jump straight in (exact name matches rank first). A dedicated **kubectl
 command builder** rides along on the menu: it assembles kubectl commands
@@ -123,6 +125,13 @@ run against your current context.
 | `NamespaceManagement` | argoproj.io/v1beta1 | Operator-managed namespace for an Application destination |
 | `NotificationsConfiguration` | argoproj.io/v1alpha1 | Notification templates and triggers for the notifications controller |
 | `ImageUpdater` | argocd-image-updater.argoproj.io/v1alpha1 | Argo CD image-updater controller configuration |
+| **Argo Rollouts** | | |
+| `Rollout` | argoproj.io/v1alpha1 | Progressive delivery: canary or blue-green replacement for a Deployment |
+| `AnalysisRun` | argoproj.io/v1alpha1 | One execution of an AnalysisTemplate's metric queries |
+| `AnalysisTemplate` | argoproj.io/v1alpha1 | Reusable metric queries that gate a rollout |
+| `ClusterAnalysisTemplate` | argoproj.io/v1alpha1 | Cluster-wide reusable metric queries for rollouts |
+| `Experiment` | argoproj.io/v1alpha1 | Runs template replicas for a limited time (A/B testing steps) |
+| `RolloutPlugin` | argoproj.io/v1alpha1 | Traffic-routing plugin script referenced by a Rollout |
 | **Kyverno** | | |
 | `ClusterPolicy` | kyverno.io/v1 | Cluster-wide validating/mutating/generating policy rule set |
 | `Policy` | kyverno.io/v1 | Namespaced validating/mutating/generating policy rule set |
@@ -159,6 +168,100 @@ run against your current context.
 | `AlertmanagerConfig` | monitoring.coreos.com/v1alpha1 | Namespaced alert routing rules merged into an Alertmanager |
 | **Jaeger** | | |
 | `Jaeger` | jaegertracing.io/v1 | Jaeger tracing deployment (allInOne, production or sidecar) |
+| **Velero** | | |
+| `Backup` | velero.io/v1 | Point-in-time backup of the selected Kubernetes resources |
+| `Restore` | velero.io/v1 | Restores backed-up resources into the cluster |
+| `Schedule` | velero.io/v1 | Cron schedule creating recurring Backups |
+| `BackupStorageLocation` | velero.io/v1 | Where backups and snapshots are persisted (S3, Azure, GCP…) |
+| `VolumeSnapshotLocation` | velero.io/v1 | Where volume snapshots are created |
+| `BackupRepository` | velero.io/v1 | Storage repository for pod volume backups |
+| `DeleteBackupRequest` | velero.io/v1 | Requests deletion of a backup and its snapshots |
+| `DownloadRequest` | velero.io/v1 | Requests a downloadable backup artifact URL |
+| `PodVolumeBackup` | velero.io/v1 | Backs up a pod volume into the backup repository |
+| `PodVolumeRestore` | velero.io/v1 | Restores a pod volume from the backup repository |
+| `ServerStatusRequest` | velero.io/v1 | Probes the Velero server for its plugin status |
+| `DataUpload` | velero.io/v2alpha1 | Internal request moving backup data to a repository |
+| `DataDownload` | velero.io/v2alpha1 | Internal request moving restore data from a repository |
+
+| **Rook Ceph** | | |
+| `CephCluster` | ceph.rook.io/v1 | A Ceph cluster: mons, mgrs, OSDs and its storage |
+| `CephBlockPool` | ceph.rook.io/v1 | Replicated or erasure-coded Ceph RBD pool |
+| `CephBlockPoolRadosNamespace` | ceph.rook.io/v1 | Rados namespace slice of a CephBlockPool |
+| `CephFilesystem` | ceph.rook.io/v1 | CephFS file system with its data and metadata pools |
+| `CephFilesystemMirror` | ceph.rook.io/v1 | Mirrors a CephFS to a remote Ceph cluster |
+| `CephFilesystemSubVolumeGroup` | ceph.rook.io/v1 | SubVolume group of a CephFS file system |
+| `CephNFS` | ceph.rook.io/v1 | NFS-Ganesha server exporting CephFS volumes |
+| `CephNVMeOFGateway` | ceph.rook.io/v1 | NVMe-oF gateway onto a Ceph RBD pool |
+| `CephObjectStore` | ceph.rook.io/v1 | Ceph RGW object store with its pools |
+| `CephObjectStoreUser` | ceph.rook.io/v1 | RGW user credentials for a CephObjectStore |
+| `CephObjectStoreAccount` | ceph.rook.io/v1 | RGW account bound to a CephObjectStore user |
+| `CephObjectZone` | ceph.rook.io/v1 | Zone of a multisite Ceph object store |
+| `CephObjectZoneGroup` | ceph.rook.io/v1 | Zone group of a multisite Ceph object store |
+| `CephObjectRealm` | ceph.rook.io/v1 | Realm of a multisite Ceph object store |
+| `CephRBDMirror` | ceph.rook.io/v1 | Mirrors RBD images to a remote Ceph cluster |
+| `CephClient` | ceph.rook.io/v1 | Ceph credentials for a user or service account |
+| `CephBucketNotification` | ceph.rook.io/v1 | S3-style notification when a bucket object changes |
+| `CephBucketTopic` | ceph.rook.io/v1 | Topic endpoint delivering CephBucketNotifications |
+| `CephCOSIDriver` | ceph.rook.io/v1 | COSI driver sidecar serving object bucket claims |
+| `ObjectBucketClaim` | objectbucket.io/v1alpha1 | Provisions and claims an object bucket (S3-style) |
+| `ObjectBucket` | objectbucket.io/v1alpha1 | Provisioned object bucket bound to a claim |
+
+| **Elastic (ECK)** | | |
+| `Elasticsearch` | elasticsearch.k8s.elastic.co/v1 | Elasticsearch cluster with its node sets and storage |
+| `Kibana` | kibana.k8s.elastic.co/v1 | Kibana instance connected to an Elasticsearch |
+| `Agent` | agent.k8s.elastic.co/v1alpha1 | Elastic Agent fleet shipping data to the stack |
+| `ApmServer` | apm.k8s.elastic.co/v1 | APM server receiving traces from instrumented apps |
+| `Beat` | beat.k8s.elastic.co/v1beta1 | Beat shipper (Filebeat, Metricbeat…) harvesting data |
+| `Logstash` | logstash.k8s.elastic.co/v1alpha1 | Logstash pipeline ingesting and transforming data |
+| `EnterpriseSearch` | enterprisesearch.k8s.elastic.co/v1 | Elastic Enterprise Search (end-of-life 2024, listed for reference) |
+| `ElasticMapsServer` | maps.k8s.elastic.co/v1alpha1 | Elastic Maps Server rendering map layers |
+| `ElasticsearchAutoscaler` | autoscaling.k8s.elastic.co/v1alpha1 | Autoscaling policy for an Elasticsearch node set |
+| `StackConfigPolicy` | stackconfigpolicy.k8s.elastic.co/v1alpha1 | Secure default settings applied across the stack |
+| `PackageRegistry` | packageregistry.k8s.elastic.co/v1alpha1 | Elastic Package Registry serving integration packages |
+| `AutoOpsAgentPolicy` | autoops.k8s.elastic.co/v1alpha1 | AutoOps policy enforced through an Elastic Agent |
+
+| **Grafana Operator** | | |
+| `Grafana` | grafana.integreatly.org/v1beta1 | Grafana instance deployed and managed by the operator |
+| `GrafanaDashboard` | grafana.integreatly.org/v1beta1 | Dashboard JSON imported into a Grafana |
+| `GrafanaDatasource` | grafana.integreatly.org/v1beta1 | Data source (Prometheus, Loki…) imported into Grafana |
+| `GrafanaAlertRuleGroup` | grafana.integreatly.org/v1beta1 | Alert rule group with its evaluated expressions |
+| `GrafanaContactPoint` | grafana.integreatly.org/v1beta1 | Notification receiver for fired alerts |
+| `GrafanaFolder` | grafana.integreatly.org/v1beta1 | Dashboard folder created in a Grafana |
+| `GrafanaLibraryPanel` | grafana.integreatly.org/v1beta1 | Reusable panel imported into Grafana |
+| `GrafanaManifest` | grafana.integreatly.org/v1beta1 | Raw Grafana resource applied through the operator |
+| `GrafanaMuteTiming` | grafana.integreatly.org/v1beta1 | Interval during which notifications are muted |
+| `GrafanaNotificationPolicy` | grafana.integreatly.org/v1beta1 | Root notification routing policy |
+| `GrafanaNotificationPolicyRoute` | grafana.integreatly.org/v1beta1 | Nested route in the notification policy tree |
+| `GrafanaNotificationTemplate` | grafana.integreatly.org/v1beta1 | Go template for notification message content |
+| `GrafanaServiceAccount` | grafana.integreatly.org/v1beta1 | Grafana service account with its tokens |
+| `GrafanaSilence` | grafana.integreatly.org/v1beta1 | Silences alerts matching labels for a period |
+
+| **Loki Operator** | | |
+| `LokiStack` | loki.grafana.com/v1 | Scalable Loki log aggregation with storage and ruler |
+| `AlertingRule` | loki.grafana.com/v1 | Alerting rules evaluated by the Loki ruler |
+| `RecordingRule` | loki.grafana.com/v1 | Recording rules producing new Loki metrics |
+| `RulerConfig` | loki.grafana.com/v1 | External URL and tenant limits for rule evaluation |
+
+| **OpenTelemetry** | | |
+| `OpenTelemetryCollector` | opentelemetry.io/v1beta1 | OTel collector pipeline: receivers, processors, exporters |
+| `TargetAllocator` | opentelemetry.io/v1alpha1 | Distributes scrape targets across collector shards |
+| `OpAMPBridge` | opentelemetry.io/v1alpha1 | OpAMP bridge managing collectors remotely |
+
+| **Cilium** | | |
+| `CiliumNetworkPolicy` | cilium.io/v2 | L3/L4/L7 policy with identity-based rules |
+| `CiliumClusterwideNetworkPolicy` | cilium.io/v2 | Cluster-wide identity-based network policy |
+| `CiliumCIDRGroup` | cilium.io/v2 | Named CIDR set referenced by policies |
+| `CiliumLocalRedirectPolicy` | cilium.io/v2 | Redirects local traffic to a frontend/backend |
+| `CiliumEgressGatewayPolicy` | cilium.io/v2 | Routes egress traffic through a gateway node |
+| `CiliumLoadBalancerIPPool` | cilium.io/v2 | IP pool Service load balancers allocate from |
+| `CiliumBGPAdvertisement` | cilium.io/v2 | BGP prefixes advertised by a peering policy |
+| `CiliumBGPClusterConfig` | cilium.io/v2 | BGP peers and protocol options for the cluster |
+| `CiliumBGPPeerConfig` | cilium.io/v2 | Per-peer BGP options (timers, auth, families) |
+| `CiliumBGPNodeConfig` | cilium.io/v2 | Per-node BGP configuration (operator-managed) |
+| `CiliumBGPNodeConfigOverride` | cilium.io/v2 | Node-specific overrides of the BGP configuration |
+| `CiliumClusterwideEnvoyConfig` | cilium.io/v2 | Cluster-wide Envoy listeners and routes |
+| `CiliumEnvoyConfig` | cilium.io/v2 | Namespaced Envoy listeners, routes and clusters |
+| `CiliumNodeConfig` | cilium.io/v2 | Per-node Cilium configuration overrides |
 
 The `ValidatingAdmissionPolicy` gets dedicated CEL support: its `expression`
 / `messageExpression` fields open a CEL editor with syntax highlighting, the
@@ -179,10 +282,11 @@ show types, structure and defaults; everything else is fully documented.
 
 ## How it works
 
-1. **Pick a resource kind** from the sectioned startup menu (CloudNativePG /
-   HashiCorp Vault / Native Kubernetes / Gateway API / Capsule / KEDA /
-   cert-manager / ArgoCD / Kyverno / Prometheus Operator / Jaeger), or point
-   the
+1. **Pick a resource kind** from the sectioned startup menu (19 ecosystems:
+   CloudNativePG, HashiCorp Vault, Native Kubernetes, Gateway API, Capsule,
+   KEDA, cert-manager, ArgoCD, Argo Rollouts, Kyverno, Prometheus Operator,
+   Jaeger, Velero, Rook Ceph, Elastic ECK, Grafana Operator, Loki Operator,
+   OpenTelemetry, Cilium), or point the
    tool at an existing
    manifest (`crdforge edit my-db.yaml`) to edit what you already have —
    including multi-document files: every `---`-separated document opens,
@@ -383,6 +487,7 @@ tests/        parser, emitter, importer, native extraction and validation tests 
               kubectl_test.rs — command assembly, quoting and warnings ·
               smoke_multiline.py — pty-driven smoke test of the editors ·
               smoke_kubectl.py — menu sections, kubectl wizard, layout toggle ·
+                the new ecosystem kinds opening through search ·
               smoke_edit.py — pty-driven smoke test of `edit` on multi-doc files
 examples/     sample.rs (dump a demo manifest) · tree.rs (row layout per kind)
 ```

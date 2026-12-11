@@ -549,6 +549,26 @@ fn menu_sections_group_by_api_version() {
     assert_eq!(section("monitoring.coreos.com/v1"), "Prometheus Operator");
     assert_eq!(section("monitoring.coreos.com/v1alpha1"), "Prometheus Operator");
     assert_eq!(section("jaegertracing.io/v1"), "Jaeger");
+    assert_eq!(section("velero.io/v1"), "Velero");
+    assert_eq!(section("velero.io/v2alpha1"), "Velero");
+    assert_eq!(section("ceph.rook.io/v1"), "Rook Ceph");
+    assert_eq!(section("objectbucket.io/v1alpha1"), "Rook Ceph");
+    assert_eq!(section("elasticsearch.k8s.elastic.co/v1"), "Elastic (ECK)");
+    assert_eq!(section("kibana.k8s.elastic.co/v1"), "Elastic (ECK)");
+    assert_eq!(section("grafana.integreatly.org/v1beta1"), "Grafana Operator");
+    assert_eq!(section("loki.grafana.com/v1"), "Loki Operator");
+    assert_eq!(section("opentelemetry.io/v1beta1"), "OpenTelemetry");
+    assert_eq!(section("opentelemetry.io/v1alpha1"), "OpenTelemetry");
+    assert_eq!(section("cilium.io/v2"), "Cilium");
+    // Argo Rollouts shares argoproj.io/v1alpha1 with ArgoCD: its section
+    // comes from a key-level override, not from the apiVersion
+    let find = |key: &str| crdforge::schema::BUNDLED.iter().find(|b| b.key == key).unwrap();
+    assert_eq!(crdforge::schema::section_of(find("rollout")), "Argo Rollouts");
+    assert_eq!(
+        crdforge::schema::section_of(find("clusteranalysistemplate")),
+        "Argo Rollouts"
+    );
+    assert_eq!(crdforge::schema::section_of(find("application")), "ArgoCD");
     assert_eq!(section("v1"), "Native Kubernetes");
     assert_eq!(section("apps/v1"), "Native Kubernetes");
     // newly added native families land in "Native Kubernetes" too —
@@ -576,18 +596,27 @@ fn menu_sections_group_by_api_version() {
             "KEDA (event-driven autoscaler)",
             "cert-manager",
             "ArgoCD",
+            "Argo Rollouts",
             "Kyverno",
             "Prometheus Operator",
             "Jaeger",
+            "Velero",
+            "Rook Ceph",
+            "Elastic (ECK)",
+            "Grafana Operator",
+            "Loki Operator",
+            "OpenTelemetry",
+            "Cilium",
         ]
     );
     // every registry entry appears in exactly one section
     let total: usize = secs.iter().map(|(_, k)| k.len()).sum();
     assert_eq!(total, crdforge::schema::BUNDLED.len());
-    // each section only holds kinds of its own apiVersion family
+    // each section only holds kinds of its own apiVersion family (or, for the
+    // key-overridden kinds, the section the override assigns them to)
     for (name, kinds) in &secs {
         for &i in kinds {
-            assert_eq!(section(crdforge::schema::BUNDLED[i].api_version), *name);
+            assert_eq!(crdforge::schema::section_of(&crdforge::schema::BUNDLED[i]), *name);
         }
     }
 
@@ -1269,4 +1298,192 @@ fn vap_manifest_edits_with_cel() {
         parsed["spec"]["validations"][0]["message"],
         "no :latest tags allowed"
     );
+}
+
+#[test]
+fn new_ecosystems_registry_matches() {
+    // every kind of the eight new ecosystems opens with the kind and
+    // apiVersion its registry entry declares
+    for (key, kind, api) in [
+        ("rollout", "Rollout", "argoproj.io/v1alpha1"),
+        ("analysisrun", "AnalysisRun", "argoproj.io/v1alpha1"),
+        ("analysistemplate", "AnalysisTemplate", "argoproj.io/v1alpha1"),
+        ("clusteranalysistemplate", "ClusterAnalysisTemplate", "argoproj.io/v1alpha1"),
+        ("experiment", "Experiment", "argoproj.io/v1alpha1"),
+        ("rolloutplugin", "RolloutPlugin", "argoproj.io/v1alpha1"),
+        ("velerobackup", "Backup", "velero.io/v1"),
+        ("restore", "Restore", "velero.io/v1"),
+        ("schedule", "Schedule", "velero.io/v1"),
+        ("backupstoragelocation", "BackupStorageLocation", "velero.io/v1"),
+        ("volumesnapshotlocation", "VolumeSnapshotLocation", "velero.io/v1"),
+        ("backuprepository", "BackupRepository", "velero.io/v1"),
+        ("deletebackuprequest", "DeleteBackupRequest", "velero.io/v1"),
+        ("downloadrequest", "DownloadRequest", "velero.io/v1"),
+        ("podvolumebackup", "PodVolumeBackup", "velero.io/v1"),
+        ("podvolumerestore", "PodVolumeRestore", "velero.io/v1"),
+        ("serverstatusrequest", "ServerStatusRequest", "velero.io/v1"),
+        ("dataupload", "DataUpload", "velero.io/v2alpha1"),
+        ("datadownload", "DataDownload", "velero.io/v2alpha1"),
+        ("cephcluster", "CephCluster", "ceph.rook.io/v1"),
+        ("cephblockpool", "CephBlockPool", "ceph.rook.io/v1"),
+        ("cephblockpoolradosnamespace", "CephBlockPoolRadosNamespace", "ceph.rook.io/v1"),
+        ("cephfilesystem", "CephFilesystem", "ceph.rook.io/v1"),
+        ("cephfilesystemmirror", "CephFilesystemMirror", "ceph.rook.io/v1"),
+        ("cephfilesystemsubvolumegroup", "CephFilesystemSubVolumeGroup", "ceph.rook.io/v1"),
+        ("cephnfs", "CephNFS", "ceph.rook.io/v1"),
+        ("cephnvmeofgateway", "CephNVMeOFGateway", "ceph.rook.io/v1"),
+        ("cephobjectstore", "CephObjectStore", "ceph.rook.io/v1"),
+        ("cephobjectstoreuser", "CephObjectStoreUser", "ceph.rook.io/v1"),
+        ("cephobjectstoreaccount", "CephObjectStoreAccount", "ceph.rook.io/v1"),
+        ("cephobjectzone", "CephObjectZone", "ceph.rook.io/v1"),
+        ("cephobjectzonegroup", "CephObjectZoneGroup", "ceph.rook.io/v1"),
+        ("cephobjectrealm", "CephObjectRealm", "ceph.rook.io/v1"),
+        ("cephrbdmirror", "CephRBDMirror", "ceph.rook.io/v1"),
+        ("cephclient", "CephClient", "ceph.rook.io/v1"),
+        ("cephbucketnotification", "CephBucketNotification", "ceph.rook.io/v1"),
+        ("cephbuckettopic", "CephBucketTopic", "ceph.rook.io/v1"),
+        ("cephcosidriver", "CephCOSIDriver", "ceph.rook.io/v1"),
+        ("objectbucketclaim", "ObjectBucketClaim", "objectbucket.io/v1alpha1"),
+        ("objectbucket", "ObjectBucket", "objectbucket.io/v1alpha1"),
+        ("elasticsearch", "Elasticsearch", "elasticsearch.k8s.elastic.co/v1"),
+        ("kibana", "Kibana", "kibana.k8s.elastic.co/v1"),
+        ("agent", "Agent", "agent.k8s.elastic.co/v1alpha1"),
+        ("apmserver", "ApmServer", "apm.k8s.elastic.co/v1"),
+        ("beat", "Beat", "beat.k8s.elastic.co/v1beta1"),
+        ("logstash", "Logstash", "logstash.k8s.elastic.co/v1alpha1"),
+        ("enterprisesearch", "EnterpriseSearch", "enterprisesearch.k8s.elastic.co/v1"),
+        ("elasticmapsserver", "ElasticMapsServer", "maps.k8s.elastic.co/v1alpha1"),
+        ("elasticsearchautoscaler", "ElasticsearchAutoscaler", "autoscaling.k8s.elastic.co/v1alpha1"),
+        ("stackconfigpolicy", "StackConfigPolicy", "stackconfigpolicy.k8s.elastic.co/v1alpha1"),
+        ("packageregistry", "PackageRegistry", "packageregistry.k8s.elastic.co/v1alpha1"),
+        ("autoopsagentpolicy", "AutoOpsAgentPolicy", "autoops.k8s.elastic.co/v1alpha1"),
+        ("grafana", "Grafana", "grafana.integreatly.org/v1beta1"),
+        ("grafanadashboard", "GrafanaDashboard", "grafana.integreatly.org/v1beta1"),
+        ("grafanadatasource", "GrafanaDatasource", "grafana.integreatly.org/v1beta1"),
+        ("grafanaalertrulegroup", "GrafanaAlertRuleGroup", "grafana.integreatly.org/v1beta1"),
+        ("grafanacontactpoint", "GrafanaContactPoint", "grafana.integreatly.org/v1beta1"),
+        ("grafanafolder", "GrafanaFolder", "grafana.integreatly.org/v1beta1"),
+        ("grafanalibrarypanel", "GrafanaLibraryPanel", "grafana.integreatly.org/v1beta1"),
+        ("grafanamanifest", "GrafanaManifest", "grafana.integreatly.org/v1beta1"),
+        ("grafanamutetiming", "GrafanaMuteTiming", "grafana.integreatly.org/v1beta1"),
+        ("grafananotificationpolicy", "GrafanaNotificationPolicy", "grafana.integreatly.org/v1beta1"),
+        ("grafananotificationpolicyroute", "GrafanaNotificationPolicyRoute", "grafana.integreatly.org/v1beta1"),
+        ("grafananotificationtemplate", "GrafanaNotificationTemplate", "grafana.integreatly.org/v1beta1"),
+        ("grafanaserviceaccount", "GrafanaServiceAccount", "grafana.integreatly.org/v1beta1"),
+        ("grafanasilence", "GrafanaSilence", "grafana.integreatly.org/v1beta1"),
+        ("lokistack", "LokiStack", "loki.grafana.com/v1"),
+        ("alertingrule", "AlertingRule", "loki.grafana.com/v1"),
+        ("recordingrule", "RecordingRule", "loki.grafana.com/v1"),
+        ("rulerconfig", "RulerConfig", "loki.grafana.com/v1"),
+        ("opentelemetrycollector", "OpenTelemetryCollector", "opentelemetry.io/v1beta1"),
+        ("targetallocator", "TargetAllocator", "opentelemetry.io/v1alpha1"),
+        ("opampbridge", "OpAMPBridge", "opentelemetry.io/v1alpha1"),
+        ("ciliumnetworkpolicy", "CiliumNetworkPolicy", "cilium.io/v2"),
+        ("ciliumclusterwidenetworkpolicy", "CiliumClusterwideNetworkPolicy", "cilium.io/v2"),
+        ("ciliumcidrgroup", "CiliumCIDRGroup", "cilium.io/v2"),
+        ("ciliumlocalredirectpolicy", "CiliumLocalRedirectPolicy", "cilium.io/v2"),
+        ("ciliumegressgatewaypolicy", "CiliumEgressGatewayPolicy", "cilium.io/v2"),
+        ("ciliumloadbalancerippool", "CiliumLoadBalancerIPPool", "cilium.io/v2"),
+        ("ciliumbgpadvertisement", "CiliumBGPAdvertisement", "cilium.io/v2"),
+        ("ciliumbgpclusterconfig", "CiliumBGPClusterConfig", "cilium.io/v2"),
+        ("ciliumbgppeerconfig", "CiliumBGPPeerConfig", "cilium.io/v2"),
+        ("ciliumbgpnodeconfig", "CiliumBGPNodeConfig", "cilium.io/v2"),
+        ("ciliumbgpnodeconfigoverride", "CiliumBGPNodeConfigOverride", "cilium.io/v2"),
+        ("ciliumclusterwideenvoyconfig", "CiliumClusterwideEnvoyConfig", "cilium.io/v2"),
+        ("ciliumenvoyconfig", "CiliumEnvoyConfig", "cilium.io/v2"),
+        ("ciliumnodeconfig", "CiliumNodeConfig", "cilium.io/v2"),
+    ] {
+        let crd = load_crd(key).unwrap();
+        assert_eq!(crd.kind, kind, "kind of {key}");
+        assert_eq!(crd.api_version, api, "apiVersion of {key}");
+    }
+
+    // structural spot checks, one per ecosystem
+    // Argo Rollouts: canary / blue-green strategies
+    let crd = load_crd("rollout").unwrap();
+    let strategy = child(child(&crd.root, "spec"), "strategy");
+    let names: Vec<&str> = strategy
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert!(names.contains(&"canary") && names.contains(&"blueGreen"));
+
+    // Velero: a backup selects namespaces into a storage location
+    let crd = load_crd("velerobackup").unwrap();
+    let spec = child(&crd.root, "spec");
+    let names: Vec<&str> = spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert!(names.contains(&"includedNamespaces"));
+    assert!(names.contains(&"storageLocation"));
+
+    // Rook Ceph: mons and storage define a cluster
+    let crd = load_crd("cephcluster").unwrap();
+    let spec = child(&crd.root, "spec");
+    let names: Vec<&str> = spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert!(names.contains(&"mon") && names.contains(&"storage"));
+
+    // Elastic: Elasticsearch node sets
+    let crd = load_crd("elasticsearch").unwrap();
+    let spec = child(&crd.root, "spec");
+    assert!(matches!(child(spec, "nodeSets").kind, FieldKind::Array { .. }));
+
+    // Grafana operator: dashboards carry their JSON
+    let crd = load_crd("grafanadashboard").unwrap();
+    assert!(matches!(
+        child(child(&crd.root, "spec"), "json").kind,
+        FieldKind::Str { .. }
+    ));
+
+    // Loki operator: storage and per-component templates
+    let crd = load_crd("lokistack").unwrap();
+    let spec = child(&crd.root, "spec");
+    let names: Vec<&str> = spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert!(names.contains(&"storage") && names.contains(&"template"));
+
+    // OpenTelemetry: the collector pipeline config is a structured object
+    // (receivers, processors, exporters, …) in the stored v1beta1 version
+    let crd = load_crd("opentelemetrycollector").unwrap();
+    let config = child(child(&crd.root, "spec"), "config");
+    let names: Vec<&str> = config
+        .kind
+        .object_children()
+        .map(|c| c.iter().map(|d| d.name.as_str()).collect())
+        .unwrap_or_default();
+    assert!(
+        names.contains(&"receivers") && names.contains(&"exporters"),
+        "otel config children: {names:?}"
+    );
+
+    // Cilium: endpoint selector plus ingress/egress rule arrays
+    let crd = load_crd("ciliumnetworkpolicy").unwrap();
+    let spec = child(&crd.root, "spec");
+    let names: Vec<&str> = spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    assert!(names.contains(&"endpointSelector"));
+    assert!(names.contains(&"ingress") && names.contains(&"egress"));
 }
