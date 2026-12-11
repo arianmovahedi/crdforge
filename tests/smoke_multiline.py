@@ -203,11 +203,11 @@ class Grid:
 # ------------------------------------------------------------------ pty driver
 
 class Tui:
-    def __init__(self, cwd):
+    def __init__(self, cwd, args=None):
         self.master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
         self.proc = subprocess.Popen(
-            [BIN],
+            [BIN] + list(args or []),
             stdin=slave,
             stdout=slave,
             stderr=slave,

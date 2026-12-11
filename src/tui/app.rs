@@ -219,17 +219,34 @@ impl App {
         Ok(())
     }
 
-    /// Loads an existing manifest for editing: matches its apiVersion/kind
-    /// against the bundled CRDs, prefills the values, and expands every
-    /// branch that already contains data.
+    /// Loads an existing manifest for editing: matches every document's
+    /// apiVersion/kind against the bundled CRDs and prefills the values.
+    /// A `---`-separated multi-document file opens whole: the last document
+    /// is the one being edited and the rest queue in file order (`s`
+    /// switches between them, `g` writes all back in the same order).
     pub fn edit_file(&mut self, path: &std::path::Path) -> anyhow::Result<()> {
-        let imported = crate::import::import_file(path)?;
-        self.select_crd(imported.crd_key)?;
-        self.values = imported.values;
+        let docs = crate::import::import_file(path)?;
+        let (earlier, current) = docs.split_at(docs.len() - 1);
+        // resolve every schema before touching state, so a failure leaves
+        // the app as it was
+        let mut queued = Vec::new();
+        for d in earlier {
+            queued.push((crate::schema::load_crd(d.crd_key)?, d.values.clone()));
+        }
+        let current = &current[0];
+        self.select_crd(current.crd_key)?;
+        self.staged.extend(queued);
+        self.values = current.values.clone();
         self.source_path = Some(path.display().to_string());
         self.expand_set_branches();
         self.rebuild_rows();
         self.tree_state.select(Some(0));
+        if docs.len() > 1 {
+            self.say(format!(
+                "loaded {} documents from the file — s switches between them",
+                docs.len()
+            ));
+        }
         Ok(())
     }
 
@@ -1673,14 +1690,15 @@ impl App {
                 self.write_manifest();
                 return;
             }
-            // toggle documentation comments; the preview refreshes live
+            // toggle documentation comments; the preview refreshes live —
+            // from every open document, not just the current one
             KeyCode::Char('c') => {
                 self.comments = !self.comments;
-                if let Some(crd) = self.crd.as_ref() {
-                    let preview = emit::emit_manifest_opts(crd, &self.values, self.comments);
-                    if let Some(gen) = self.gen.as_mut() {
-                        gen.preview = preview;
-                    }
+                let (preview, warnings) =
+                    emit::render_docs(&self.all_docs(), self.comments);
+                if let Some(gen) = self.gen.as_mut() {
+                    gen.preview = preview;
+                    gen.warnings = warnings;
                 }
                 return;
             }

@@ -141,7 +141,7 @@ fn import_matches_and_edits() {
     )
     .unwrap();
 
-    let imported = crdforge::import::import_file(&path).unwrap();
+    let imported = &crdforge::import::import_file(&path).unwrap()[0];
     assert_eq!(imported.crd_key, "cluster");
     assert_eq!(imported.values["metadata"]["name"], "existing");
     assert_eq!(imported.values["spec"]["instances"], 5);
@@ -162,12 +162,81 @@ fn import_matches_and_edits() {
     assert!(err.to_string().contains("unsupported resource StatefulSet"));
 
     // Vault manifests import too
-    let imported = crdforge::import::import_str(
+    let imported = &crdforge::import::import_str(
         "apiVersion: vault.banzaicloud.com/v1alpha1\nkind: Vault\nmetadata:\n  name: v\nspec:\n  size: 3\n",
     )
-    .unwrap();
+    .unwrap()[0];
     assert_eq!(imported.crd_key, "vault");
     assert_eq!(imported.values["spec"]["size"], 3);
+}
+
+#[test]
+fn import_loads_every_document_of_a_multi_doc_file() {
+    let text = "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: alpha\ndata:\n  greeting: hello\n---\napiVersion: postgresql.cnpg.io/v1\nkind: Cluster\nmetadata:\n  name: db\nspec:\n  instances: 3\n";
+    let docs = crdforge::import::import_str(text).unwrap();
+    assert_eq!(docs.len(), 2);
+    assert_eq!(docs[0].crd_key, "configmap");
+    assert_eq!(docs[0].values["data"]["greeting"], "hello");
+    assert_eq!(docs[1].crd_key, "cluster");
+    assert_eq!(docs[1].values["spec"]["instances"], 3);
+
+    // a document that cannot be matched refuses the whole load — silently
+    // dropping one on write-back would lose the user's file content
+    let bad = format!(
+        "{text}---\napiVersion: apps/v1\nkind: StatefulSet\nmetadata:\n  name: web\n"
+    );
+    let err = crdforge::import::import_str(&bad).unwrap_err();
+    let msg = err.to_string();
+    assert!(msg.contains("document 3 of the file"), "got: {msg}");
+    assert!(msg.contains("StatefulSet"));
+
+    // a file whose every document is fine but that has no recognizable
+    // content is still an error
+    let err = crdforge::import::import_str("---\n---\n").unwrap_err();
+    assert!(err.to_string().contains("no YAML documents"));
+
+    // leading/trailing `---` markers are not documents
+    let padded = format!("---\n{text}\n---\n");
+    assert_eq!(crdforge::import::import_str(&padded).unwrap().len(), 2);
+}
+
+#[test]
+fn edit_file_opens_every_document_for_switching() {
+    let dir = std::env::temp_dir().join("crdforge-test-edit-multi");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("multi.yaml");
+    std::fs::write(
+        &path,
+        "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: alpha\ndata:\n  greeting: hello\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: beta\ntype: Opaque\n",
+    )
+    .unwrap();
+
+    let mut app = crdforge::tui::App::new();
+    app.edit_file(&path).unwrap();
+
+    // the last document opens for editing; the first queues in file order
+    assert_eq!(app.crd.as_ref().unwrap().kind, "Secret");
+    assert_eq!(app.staged.len(), 1);
+    assert_eq!(app.docs_count(), 2);
+    let kinds: Vec<&str> = app.all_docs().iter().map(|(c, _)| c.kind.as_str()).collect();
+    assert_eq!(kinds, vec!["ConfigMap", "Secret"]);
+    // the imported file is the default write-back path, and the footer says
+    // the documents can be switched
+    assert_eq!(app.default_manifest_path(), path.display().to_string());
+    assert!(app.message.is_some());
+
+    // a single-document file still imports as before: nothing queued
+    let single = dir.join("one.yaml");
+    std::fs::write(
+        &single,
+        "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: solo\ndata:\n  k: v\n",
+    )
+    .unwrap();
+    let mut app = crdforge::tui::App::new();
+    app.edit_file(&single).unwrap();
+    assert_eq!(app.crd.as_ref().unwrap().kind, "ConfigMap");
+    assert!(app.staged.is_empty());
+    assert_eq!(app.docs_count(), 1);
 }
 
 #[test]
@@ -419,10 +488,10 @@ fn native_kinds_parse() {
 fn native_root_fields_round_trip() {
     // ConfigMap data sits at the root: import must keep it and emit must
     // write it back
-    let imported = crdforge::import::import_str(
+    let imported = &crdforge::import::import_str(
         "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: cm\ndata:\n  key: value\n",
     )
-    .unwrap();
+    .unwrap()[0];
     assert_eq!(imported.crd_key, "configmap");
     assert_eq!(imported.values["data"]["key"], "value");
 
@@ -434,10 +503,10 @@ fn native_root_fields_round_trip() {
     assert_eq!(parsed["data"]["key"], "value");
 
     // editing a Deployment also round-trips
-    let imported = crdforge::import::import_str(
+    let imported = &crdforge::import::import_str(
         "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: d\nspec:\n  replicas: 3\n  template:\n    spec:\n      containers:\n        - name: app\n          image: nginx\n",
     )
-    .unwrap();
+    .unwrap()[0];
     assert_eq!(imported.crd_key, "deployment");
     let crd = load_crd("deployment").unwrap();
     let yaml = emit::emit_manifest(&crd, &imported.values);
@@ -658,10 +727,10 @@ fn multiline_values_emit_as_block_scalars() {
 fn imported_block_scalars_round_trip() {
     // editing a manifest that already contains block scalars: they parse
     // into multi-line strings and are written back as block scalars
-    let imported = crdforge::import::import_str(
+    let imported = &crdforge::import::import_str(
         "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: edited\ndata:\n  env.production: |-\n    ADMIN_PASS=ADMIN\n    ADMIN_USERNAME\n",
     )
-    .unwrap();
+    .unwrap()[0];
     assert_eq!(
         imported.values["data"]["env.production"],
         "ADMIN_PASS=ADMIN\nADMIN_USERNAME"
@@ -1062,10 +1131,10 @@ fn render_docs_joins_multiple_documents() {
 #[test]
 fn vap_manifest_edits_with_cel() {
     // a ValidatingAdmissionPolicy with a CEL expression round-trips
-    let imported = crdforge::import::import_str(
+    let imported = &crdforge::import::import_str(
         "apiVersion: admissionregistration.k8s.io/v1\nkind: ValidatingAdmissionPolicy\nmetadata:\n  name: no-latest\nspec:\n  failurePolicy: Fail\n  validations:\n    - expression: \"object.spec.image.contains(':latest')\"\n      message: \"no :latest tags allowed\"\n",
     )
-    .unwrap();
+    .unwrap()[0];
     assert_eq!(imported.crd_key, "validatingadmissionpolicy");
     let expr = imported.values["spec"]["validations"][0]["expression"]
         .as_str()

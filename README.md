@@ -170,7 +170,10 @@ show types, structure and defaults; everything else is fully documented.
    HashiCorp Vault / Native Kubernetes / Gateway API / Capsule / KEDA /
    cert-manager / ArgoCD / Kyverno), or point the
    tool at an existing
-   manifest (`crdforge edit my-db.yaml`) to edit what you already have.
+   manifest (`crdforge edit my-db.yaml`) to edit what you already have —
+   including multi-document files: every `---`-separated document opens,
+   the last one lands in the editor, the rest queue in file order, and `g`
+   writes them all back to the same file in the original order.
 2. **Browse the spec as a tree** — every directive is expandable, and the
    right-hand pane is a live tooltip for the selected item: what it does, its
    type, whether it is **required or optional**, its default, any documented
@@ -196,6 +199,12 @@ into a single file separated by YAML `---` document markers (default name
 spec is required`). Press `s` to switch between open documents — a picker
 lists every queued one plus the document being edited, and switching swaps
 them in place so the output order is exactly what the picker shows.
+`crdforge edit` on a multi-document file arrives at the same place from the
+other direction: each document of the file opens (the last as the one being
+edited, the rest queued in file order), and since the imported file is the
+default output path, `g` writes every document back to it unchanged in
+order. A document in the file whose kind isn't bundled is reported by
+position and refuses the whole load — nothing is silently dropped.
 
 **Help pane modes.** Press `v` to cycle the right-hand pane:
 
@@ -288,7 +297,8 @@ cargo build --release
 
 ```bash
 ./crdforge                          # pick a kind and answer questions
-./crdforge edit path/to/manifest.yaml   # load, edit, and write back
+./crdforge edit path/to/manifest.yaml   # load, edit, and write back —
+                                     # every document of a multi-doc file
 ```
 
 | Key | Action |
@@ -320,7 +330,10 @@ regenerated at emit time and the server-owned `status` is dropped); fields
 that exist in your manifest but not in the bundled schema are preserved
 verbatim in the output. Native kinds whose content sits at the root rather
 than under `spec` (ConfigMap `data`, Role `rules`, RoleBinding
-`subjects`/`roleRef`, …) are handled the same way.
+`subjects`/`roleRef`, …) are handled the same way. A `---`-separated
+multi-document file loads every document — the last opens for editing and
+the rest queue in file order, so `s` switches between them and `g` writes
+the whole file back in the original order.
 
 ### Refreshing the bundled documentation
 
@@ -347,12 +360,15 @@ extract; the registered native kinds are exactly what the spec publishes.)
 ```
 src/schema/   CRD OpenAPI → directive tree parser + bundled CNPG/Vault schemas
 src/native.rs native-kind extraction from the Kubernetes OpenAPI spec (swagger.json)
-src/import.rs matches an existing manifest to a bundled schema for editing
+src/import.rs matches every `---`-separated document of an existing manifest
+              to a bundled schema for editing
 src/tui/      ratatui sectioned menu, tree browser, search, field editors,
               kubectl command builder, renderer
 src/emit.rs   YAML writer with optional documentation comments and block scalars
 tests/        parser, emitter, importer, native extraction and validation tests ·
               kubectl_test.rs — command assembly, quoting and warnings ·
-              smoke_multiline.py — pty-driven smoke test of the editors
+              smoke_multiline.py — pty-driven smoke test of the editors ·
+              smoke_kubectl.py — menu sections, kubectl wizard, layout toggle ·
+              smoke_edit.py — pty-driven smoke test of `edit` on multi-doc files
 examples/     sample.rs (dump a demo manifest) · tree.rs (row layout per kind)
 ```
