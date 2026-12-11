@@ -182,7 +182,6 @@ run against your current context.
 | `ServerStatusRequest` | velero.io/v1 | Probes the Velero server for its plugin status |
 | `DataUpload` | velero.io/v2alpha1 | Internal request moving backup data to a repository |
 | `DataDownload` | velero.io/v2alpha1 | Internal request moving restore data from a repository |
-
 | **Rook Ceph** | | |
 | `CephCluster` | ceph.rook.io/v1 | A Ceph cluster: mons, mgrs, OSDs and its storage |
 | `CephBlockPool` | ceph.rook.io/v1 | Replicated or erasure-coded Ceph RBD pool |
@@ -205,7 +204,6 @@ run against your current context.
 | `CephCOSIDriver` | ceph.rook.io/v1 | COSI driver sidecar serving object bucket claims |
 | `ObjectBucketClaim` | objectbucket.io/v1alpha1 | Provisions and claims an object bucket (S3-style) |
 | `ObjectBucket` | objectbucket.io/v1alpha1 | Provisioned object bucket bound to a claim |
-
 | **Elastic (ECK)** | | |
 | `Elasticsearch` | elasticsearch.k8s.elastic.co/v1 | Elasticsearch cluster with its node sets and storage |
 | `Kibana` | kibana.k8s.elastic.co/v1 | Kibana instance connected to an Elasticsearch |
@@ -219,7 +217,6 @@ run against your current context.
 | `StackConfigPolicy` | stackconfigpolicy.k8s.elastic.co/v1alpha1 | Secure default settings applied across the stack |
 | `PackageRegistry` | packageregistry.k8s.elastic.co/v1alpha1 | Elastic Package Registry serving integration packages |
 | `AutoOpsAgentPolicy` | autoops.k8s.elastic.co/v1alpha1 | AutoOps policy enforced through an Elastic Agent |
-
 | **Grafana Operator** | | |
 | `Grafana` | grafana.integreatly.org/v1beta1 | Grafana instance deployed and managed by the operator |
 | `GrafanaDashboard` | grafana.integreatly.org/v1beta1 | Dashboard JSON imported into a Grafana |
@@ -235,18 +232,15 @@ run against your current context.
 | `GrafanaNotificationTemplate` | grafana.integreatly.org/v1beta1 | Go template for notification message content |
 | `GrafanaServiceAccount` | grafana.integreatly.org/v1beta1 | Grafana service account with its tokens |
 | `GrafanaSilence` | grafana.integreatly.org/v1beta1 | Silences alerts matching labels for a period |
-
 | **Loki Operator** | | |
 | `LokiStack` | loki.grafana.com/v1 | Scalable Loki log aggregation with storage and ruler |
 | `AlertingRule` | loki.grafana.com/v1 | Alerting rules evaluated by the Loki ruler |
 | `RecordingRule` | loki.grafana.com/v1 | Recording rules producing new Loki metrics |
 | `RulerConfig` | loki.grafana.com/v1 | External URL and tenant limits for rule evaluation |
-
 | **OpenTelemetry** | | |
 | `OpenTelemetryCollector` | opentelemetry.io/v1beta1 | OTel collector pipeline: receivers, processors, exporters |
 | `TargetAllocator` | opentelemetry.io/v1alpha1 | Distributes scrape targets across collector shards |
 | `OpAMPBridge` | opentelemetry.io/v1alpha1 | OpAMP bridge managing collectors remotely |
-
 | **Cilium** | | |
 | `CiliumNetworkPolicy` | cilium.io/v2 | L3/L4/L7 policy with identity-based rules |
 | `CiliumClusterwideNetworkPolicy` | cilium.io/v2 | Cluster-wide identity-based network policy |
