@@ -471,8 +471,25 @@ fn menu_sections_group_by_api_version() {
     );
     assert_eq!(section("cert-manager.io/v1"), "cert-manager");
     assert_eq!(section("acme.cert-manager.io/v1"), "cert-manager");
+    assert_eq!(section("argoproj.io/v1alpha1"), "ArgoCD");
+    assert_eq!(section("argocd-image-updater.argoproj.io/v1alpha1"), "ArgoCD");
+    assert_eq!(section("kyverno.io/v1"), "Kyverno");
+    assert_eq!(section("policies.kyverno.io/v1beta1"), "Kyverno");
+    assert_eq!(section("wgpolicyk8s.io/v1alpha2"), "Kyverno");
+    assert_eq!(section("reports.kyverno.io/v1"), "Kyverno");
     assert_eq!(section("v1"), "Native Kubernetes");
     assert_eq!(section("apps/v1"), "Native Kubernetes");
+    // newly added native families land in "Native Kubernetes" too —
+    // configuration/extension kinds are not a separate section
+    assert_eq!(section("resource.k8s.io/v1beta1"), "Native Kubernetes");
+    assert_eq!(
+        section("storagemigration.k8s.io/v1alpha1"),
+        "Native Kubernetes"
+    );
+    assert_eq!(
+        section("admissionregistration.k8s.io/v1alpha1"),
+        "Native Kubernetes"
+    );
 
     let secs = sections();
     let names: Vec<&str> = secs.iter().map(|(n, _)| *n).collect();
@@ -486,6 +503,8 @@ fn menu_sections_group_by_api_version() {
             "Capsule (multi-tenant Kubernetes)",
             "KEDA (event-driven autoscaler)",
             "cert-manager",
+            "ArgoCD",
+            "Kyverno",
         ]
     );
     // every registry entry appears in exactly one section
@@ -496,6 +515,21 @@ fn menu_sections_group_by_api_version() {
         for &i in kinds {
             assert_eq!(section(crdforge::schema::BUNDLED[i].api_version), *name);
         }
+    }
+
+    // the second batch of native kinds (ResourceQuota, Service, …) sits in
+    // "Native Kubernetes" with the first — no separate configuration section
+    let find = |key: &str| crdforge::schema::BUNDLED.iter().find(|b| b.key == key).unwrap();
+    assert_eq!(section(find("resourcequota").api_version), "Native Kubernetes");
+    assert_eq!(section(find("service").api_version), "Native Kubernetes");
+    // and so do the third batch's apiVersion families (DRA, storage
+    // migration, alpha admission policies)
+    for api in [
+        "resource.k8s.io/v1beta1",
+        "storagemigration.k8s.io/v1alpha1",
+        "admissionregistration.k8s.io/v1alpha1",
+    ] {
+        assert_eq!(section(api), "Native Kubernetes");
     }
 }
 
@@ -735,6 +769,207 @@ fn keda_and_certmanager_crds_parse() {
     let parsed: serde_json::Value = serde_yaml::from_str(&yaml).unwrap();
     assert_eq!(parsed["kind"], "Certificate");
     assert_eq!(parsed["spec"]["secretName"], "example-tls");
+}
+
+#[test]
+fn argocd_kyverno_and_native_config_parse() {
+    // ArgoCD: every bundled kind parses at its storage version
+    for b in crdforge::schema::BUNDLED
+        .iter()
+        .filter(|b| crdforge::schema::section(b.api_version) == "ArgoCD")
+    {
+        let crd = load_crd(b.key).unwrap();
+        assert_eq!(crd.kind, b.label, "{}", b.key);
+    }
+    // the operator's ArgoCD kind stores at v1beta1 (v1alpha1 is listed first)
+    let crd = load_crd("argocd").unwrap();
+    assert_eq!(crd.api_version, "argoproj.io/v1beta1");
+    // flagship spot-checks
+    let crd = load_crd("application").unwrap();
+    let spec = child(&crd.root, "spec");
+    let names: Vec<&str> = spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    for expected in ["source", "destination", "project", "syncPolicy"] {
+        assert!(names.contains(&expected), "Application spec: {names:?}");
+    }
+    let crd = load_crd("applicationset").unwrap();
+    let spec = child(&crd.root, "spec");
+    assert!(spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "generators"));
+
+    // Kyverno: every bundled kind parses at its storage version
+    for b in crdforge::schema::BUNDLED
+        .iter()
+        .filter(|b| crdforge::schema::section(b.api_version) == "Kyverno")
+    {
+        let crd = load_crd(b.key).unwrap();
+        assert_eq!(crd.kind, b.label, "{}", b.key);
+    }
+    // classic policy kinds carry rules; cleanup carries a schedule
+    let crd = load_crd("clusterpolicy").unwrap();
+    let spec = child(&crd.root, "spec");
+    assert!(spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "rules"));
+    let crd = load_crd("cleanuppolicy").unwrap();
+    let spec = child(&crd.root, "spec");
+    assert!(spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "schedule"));
+    // the declarative API carries CEL validations
+    let crd = load_crd("validatingpolicy").unwrap();
+    let spec = child(&crd.root, "spec");
+    let validations = spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .find(|c| c.name == "validations")
+        .unwrap();
+    match &validations.kind {
+        FieldKind::Array { item, .. } => {
+            let names: Vec<&str> = item
+                .object_children()
+                .unwrap()
+                .iter()
+                .map(|c| c.name.as_str())
+                .collect();
+            assert!(names.contains(&"expression"), "validations: {names:?}");
+            assert!(names.contains(&"message"), "validations: {names:?}");
+        }
+        other => panic!("validatingpolicy validations not an array: {other:?}"),
+    }
+    // both PolicyException kinds are registered under distinct apiVersions
+    // (kyverno.io/v2 and the declarative policies.kyverno.io/v1beta1)
+    let pe = load_crd("policyexception").unwrap();
+    assert_eq!(pe.api_version, "kyverno.io/v2");
+    let pe_beta = load_crd("policyexceptionbeta").unwrap();
+    assert_eq!(pe_beta.api_version, "policies.kyverno.io/v1beta1");
+
+    // second batch of native kinds (registered after the first): all
+    // parse and live in "Native Kubernetes" like the rest
+    for key in [
+        "resourcequota",
+        "priorityclass",
+        "ingressclass",
+        "runtimeclass",
+        "service",
+        "endpoints",
+        "endpointslice",
+        "lease",
+        "apiservice",
+        "csidriver",
+        "csinode",
+        "volumeattachment",
+        "horizontalpodautoscaler",
+    ] {
+        let crd = load_crd(key).unwrap();
+        assert!(crd.root.kind.object_children().is_some(), "{key}");
+    }
+    let crd = load_crd("service").unwrap();
+    assert_eq!(crd.api_version, "v1");
+    let spec = child(&crd.root, "spec");
+    assert!(spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "selector"));
+    assert!(spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "ports"));
+    let crd = load_crd("resourcequota").unwrap();
+    let spec = child(&crd.root, "spec");
+    assert!(matches!(child(spec, "hard").kind, FieldKind::Map { .. }));
+    let crd = load_crd("horizontalpodautoscaler").unwrap();
+    assert_eq!(crd.api_version, "autoscaling/v2");
+    let spec = child(&crd.root, "spec");
+    let names: Vec<&str> = spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    for expected in ["scaleTargetRef", "minReplicas", "maxReplicas"] {
+        assert!(names.contains(&expected), "HPA spec: {names:?}");
+    }
+    // Endpoints keeps its content at the root (no spec), like ConfigMap
+    let crd = load_crd("endpoints").unwrap();
+    assert!(crd
+        .root
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "subsets"));
+
+    // third batch of native kinds — DRA, storage migration and the alpha
+    // mutating admission policies: all parse, all in "Native Kubernetes"
+    for (key, api) in [
+        ("resourceclaim", "resource.k8s.io/v1beta1"),
+        ("resourceclaimtemplate", "resource.k8s.io/v1beta1"),
+        ("resourceslice", "resource.k8s.io/v1beta1"),
+        ("deviceclass", "resource.k8s.io/v1beta1"),
+        ("storageversionmigration", "storagemigration.k8s.io/v1alpha1"),
+        ("mutatingadmissionpolicy", "admissionregistration.k8s.io/v1alpha1"),
+        (
+            "mutatingadmissionpolicybinding",
+            "admissionregistration.k8s.io/v1alpha1",
+        ),
+    ] {
+        let crd = load_crd(key).unwrap();
+        assert_eq!(crd.api_version, api, "{key}");
+        assert!(
+            crdforge::schema::section(&crd.api_version) == "Native Kubernetes",
+            "{key}: {}",
+            crd.api_version
+        );
+        assert!(crd.root.kind.object_children().is_some(), "{key}");
+    }
+    // spot-checks: the fields that make each new kind what it is
+    let crd = load_crd("resourceclaim").unwrap();
+    let spec = child(&crd.root, "spec");
+    assert!(spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "devices"));
+    let crd = load_crd("storageversionmigration").unwrap();
+    let spec = child(&crd.root, "spec");
+    assert!(spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "resource"));
+    let crd = load_crd("mutatingadmissionpolicy").unwrap();
+    let spec = child(&crd.root, "spec");
+    assert!(spec
+        .kind
+        .object_children()
+        .unwrap()
+        .iter()
+        .any(|c| c.name == "mutations"));
 }
 
 #[test]

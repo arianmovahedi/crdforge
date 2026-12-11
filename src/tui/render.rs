@@ -8,6 +8,11 @@ use ratatui::{
 
 use super::app::{path_str, DocMode, MenuEntry, Row, Screen};
 use super::editors::{stage_label, ListStage, Modal};
+use super::kubectl::{
+    command_text, command_text_live, flags_for, kinds_for, pipeline, warnings, FlagKind,
+    FlagValue, KubectlAction, KubectlStage, KubectlState, ACTIONS, CUSTOM_CHOICE,
+    JSONPATH_CHEATSHEET, JSONPATH_CHOICE, JSONPATH_TEMPLATES,
+};
 use super::App;
 use crate::schema::{section, sections, FieldKind, BUNDLED};
 
@@ -42,6 +47,8 @@ fn section_color(name: &str) -> Color {
         "CloudNativePG" => Color::LightGreen,
         "HashiCorp Vault" => Color::LightMagenta,
         "Native Kubernetes" => Color::LightBlue,
+        "ArgoCD" => Color::Yellow,
+        "Kyverno" => Color::Magenta,
         "Gateway API" => Color::LightCyan,
         "Capsule (multi-tenant Kubernetes)" => Color::LightYellow,
         "KEDA (event-driven autoscaler)" => Color::LightRed,
@@ -76,6 +83,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         }
         Screen::Generate => draw_generate(f, app),
         Screen::Done => draw_done(f, app),
+        Screen::Kubectl => draw_kubectl(f, app),
     }
 }
 
@@ -242,6 +250,28 @@ fn draw_menu(f: &mut Frame, app: &App) {
                     ]),
                     Line::from(Span::styled(
                         format!("  {}", b.blurb),
+                        Style::new().dark_gray(),
+                    )),
+                    Line::from(""),
+                ]));
+            }
+            MenuEntry::Kubectl => {
+                if row == app.menu_sel {
+                    sel_row = items.len();
+                }
+                items.push(ListItem::new(vec![
+                    Line::from(vec![
+                        Span::styled(
+                            "kubectl command builder".to_string(),
+                            Style::new().bold().light_cyan(),
+                        ),
+                    ]),
+                    Line::from(Span::styled(
+                        "  interactively assemble kubectl commands: action → kind → name →",
+                        Style::new().dark_gray(),
+                    )),
+                    Line::from(Span::styled(
+                        "  flags → command, with a JSONPath helper and one-key copy/run",
                         Style::new().dark_gray(),
                     )),
                     Line::from(""),
@@ -795,6 +825,565 @@ fn draw_done(f: &mut Frame, app: &App) {
             .alignment(ratatui::prelude::Alignment::Center),
         inner,
     );
+}
+
+// ------------------------------------------------------------------
+// kubectl command builder — staged wizard over KubectlState
+
+fn draw_kubectl(f: &mut Frame, app: &App) {
+    let Some(k) = app.kubectl.as_ref() else { return };
+    let area = f.area();
+    let rows = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Min(0),
+        Constraint::Length(1),
+    ])
+    .split(area);
+
+    // header with the wizard's position in its pipeline
+    let (step, total, stage_name) = kubectl_progress(k);
+    let header = Line::from(vec![
+        Span::styled(" crdforge ", Style::new().bold().cyan()),
+        Span::raw("│ "),
+        Span::styled("kubectl command builder", Style::new().bold().light_cyan()),
+        Span::styled(
+            format!("  · step {step}/{total}: {stage_name}"),
+            Style::new().dark_gray(),
+        ),
+    ]);
+    f.render_widget(Paragraph::new(header), rows[0]);
+
+    match k.stage {
+        KubectlStage::Action => draw_k_action(f, k, rows[1]),
+        KubectlStage::Kind => draw_k_kind(f, k, rows[1]),
+        KubectlStage::KindOther | KubectlStage::Name | KubectlStage::Exec => {
+            draw_k_text(f, k, rows[1])
+        }
+        KubectlStage::Extra | KubectlStage::Custom | KubectlStage::FlagValue(_) => {
+            draw_k_text(f, k, rows[1])
+        }
+        KubectlStage::Flags => draw_k_flags(f, k, rows[1]),
+        KubectlStage::FlagEnum(i) => draw_k_enum(f, k, i, rows[1]),
+        KubectlStage::JsonPath(i) => draw_k_jsonpath(f, k, i, rows[1]),
+        KubectlStage::Review => draw_k_review(f, app, k, rows[1]),
+    }
+
+    // footer: stage error, then the app message (copy ✓), then the hint
+    let footer = if let Some(e) = &k.error {
+        Paragraph::new(Span::styled(format!(" ! {e}"), Style::new().fg(Color::Red)))
+    } else if let Some(m) = &app.message {
+        Paragraph::new(Span::styled(format!(" {m}"), Style::new().fg(Color::Green)))
+    } else {
+        Paragraph::new(Span::styled(k.stage_hint(), Style::new().dark_gray()))
+    };
+    f.render_widget(footer, rows[2]);
+}
+
+/// (step, total, stage label) for the header — sub-stages count as their
+/// parent, so the picker overlays don't advance the counter.
+fn kubectl_progress(k: &KubectlState) -> (usize, usize, &'static str) {
+    let a = k.action.unwrap_or(KubectlAction::Get);
+    let p = pipeline(a);
+    let target = match k.stage {
+        KubectlStage::KindOther => KubectlStage::Kind,
+        KubectlStage::FlagValue(_) | KubectlStage::FlagEnum(_) | KubectlStage::JsonPath(_) => {
+            KubectlStage::Flags
+        }
+        other => other,
+    };
+    let ix = p.iter().position(|s| *s == target).unwrap_or(0);
+    let name = match k.stage {
+        KubectlStage::Action => "pick the action",
+        KubectlStage::Kind | KubectlStage::KindOther => "pick the resource kind",
+        KubectlStage::Name => "resource name",
+        KubectlStage::Flags | KubectlStage::FlagValue(_) | KubectlStage::FlagEnum(_) => {
+            "flags & options"
+        }
+        KubectlStage::JsonPath(_) => "JSONPath output",
+        KubectlStage::Exec => "the command to run inside the pod",
+        KubectlStage::Extra => "extra arguments",
+        KubectlStage::Custom => "type the command",
+        KubectlStage::Review => "review",
+    };
+    (ix + 1, p.len(), name)
+}
+
+/// The action picker: one line per action, blurb to the right.
+fn draw_k_action(f: &mut Frame, k: &KubectlState, area: Rect) {
+    let inner = centered(area, 64, 72);
+    f.render_widget(Clear, inner);
+    let items: Vec<ListItem> = ACTIONS
+        .iter()
+        .map(|a| {
+            Line::from(vec![
+                Span::styled(format!("{:<14}", a.label), Style::new().bold().yellow()),
+                Span::styled(a.blurb.to_string(), Style::new().dark_gray()),
+            ])
+        })
+        .map(ListItem::new)
+        .collect();
+    let list = List::new(items)
+        .highlight_style(Style::new().reversed())
+        .block(rounded_styled(" kubectl — what do you want to do? ", Color::LightCyan));
+    let mut state = ListState::default();
+    state.select(Some(k.sub_sel.min(ACTIONS.len() - 1)));
+    f.render_stateful_widget(list, inner, &mut state);
+}
+
+/// The resource-kind picker; `other…` switches to free-text entry.
+fn draw_k_kind(f: &mut Frame, k: &KubectlState, area: Rect) {
+    let Some(a) = k.action else { return };
+    let kinds = kinds_for(a);
+    let inner = centered(area, 54, 64);
+    f.render_widget(Clear, inner);
+    let items: Vec<ListItem> = kinds
+        .iter()
+        .map(|name| {
+            if *name == "other…" {
+                Line::from(vec![
+                    Span::styled(format!("{:<14}", name), Style::new().bold().light_cyan()),
+                    Span::styled("type the kind yourself", Style::new().dark_gray().italic()),
+                ])
+            } else {
+                Line::from(Span::styled((*name).to_string(), Style::new().bold()))
+            }
+        })
+        .map(ListItem::new)
+        .collect();
+    let list = List::new(items)
+        .highlight_style(Style::new().reversed())
+        .block(rounded_styled(
+            format!(" kubectl {} — which resource? ", a.word()),
+            Color::LightCyan,
+        ));
+    let mut state = ListState::default();
+    state.select(Some(k.sub_sel.min(kinds.len().saturating_sub(1))));
+    f.render_stateful_widget(list, inner, &mut state);
+}
+
+/// Free-text stages (kind / name / exec command / extra args / custom tail /
+/// a flag's value): a live preview of the command above the input.
+fn draw_k_text(f: &mut Frame, k: &KubectlState, area: Rect) {
+    let flag_title = |k: &KubectlState| -> Option<String> {
+        let i = match k.stage {
+            KubectlStage::FlagValue(i) => i,
+            _ => return None,
+        };
+        let a = k.action?;
+        let def = flags_for(a).get(i)?;
+        Some(format!(" {} — {} ", def.label, def.help))
+    };
+    let title: String = match flag_title(k) {
+        Some(t) => t,
+        None => match k.stage {
+            KubectlStage::KindOther => {
+                " Resource kind (e.g. cronjobs, clusters.postgresql.cnpg.io) ".into()
+            }
+            KubectlStage::Name => {
+                " Resource name (empty lists everything, where kubectl allows it) ".into()
+            }
+            KubectlStage::Exec => {
+                " Command — runs inside the pod, added after -- (e.g. ls /data) ".into()
+            }
+            KubectlStage::Extra => " Extra arguments, appended verbatim (empty skips) ".into(),
+            KubectlStage::Custom => " kubectl … — type the full command tail ".into(),
+            _ => return,
+        },
+    };
+    let vlines = if k.multiline {
+        k.input.split('\n').count().max(1) as u16
+    } else {
+        1
+    };
+    let show = vlines.min(10);
+    let w = 72u16.min(area.width.saturating_sub(2));
+    let h = (5 + show).min(area.height.saturating_sub(2));
+    let r = centered_abs(area, w, h);
+    f.render_widget(Clear, r);
+    let chunks = Layout::vertical([
+        Constraint::Length(2),
+        Constraint::Length(show),
+        Constraint::Length(1),
+        Constraint::Length(1),
+    ])
+    .margin(1)
+    .split(r);
+    let border = if k.error.is_some() {
+        Color::Red
+    } else if k.multiline {
+        Color::LightYellow
+    } else {
+        Color::Cyan
+    };
+    let block_title = if k.multiline {
+        Line::from(vec![
+            Span::styled(title.to_string(), Style::new().bold()),
+            Span::styled(" — multi-line block", Style::new().bold().light_yellow()),
+        ])
+    } else {
+        Line::from(Span::styled(title.to_string(), Style::new().bold()))
+    };
+    f.render_widget(
+        Paragraph::new("").block(rounded(block_title).border_style(Style::new().fg(border))),
+        r,
+    );
+
+    // live preview of the assembled command, dim
+    let live = command_text_live(k);
+    let preview = if live.is_empty() {
+        Span::styled("(the command so far…)", Style::new().dark_gray())
+    } else {
+        Span::styled(live, Style::new().fg(Color::DarkGray))
+    };
+    f.render_widget(
+        Paragraph::new(Line::from(preview)).wrap(Wrap { trim: false }),
+        chunks[0],
+    );
+
+    let input = if k.multiline {
+        multiline_input(&k.input, k.cursor)
+    } else {
+        let (before, at, after) = split_cursor(&k.input, k.cursor);
+        vec![Line::from(vec![
+            Span::styled("> ", Style::new().cyan()),
+            Span::raw(before),
+            Span::styled(at, Style::new().reversed()),
+            Span::raw(after),
+        ])]
+    };
+    f.render_widget(Paragraph::new(input), chunks[1]);
+    if let Some(e) = &k.error {
+        f.render_widget(
+            Paragraph::new(Span::styled(e.clone(), Style::new().fg(Color::Red))),
+            chunks[2],
+        );
+    }
+    let hint = if k.multiline {
+        "Enter: new line · ↑↓: move · Tab: save · Esc: back"
+    } else {
+        "Enter: continue · Esc: back · | on empty input: multi-line block"
+    };
+    f.render_widget(
+        Paragraph::new(Span::styled(hint, Style::new().dark_gray())),
+        chunks[3],
+    );
+}
+
+/// The flag list: label + live value on one line, help below it.
+fn draw_k_flags(f: &mut Frame, k: &KubectlState, area: Rect) {
+    let Some(a) = k.action else { return };
+    let defs = flags_for(a);
+    if defs.is_empty() {
+        // apply/custom carry no flags: the stage is a pass-through
+        let inner = centered(area, 50, 10);
+        f.render_widget(Clear, inner);
+        f.render_widget(
+            Paragraph::new(Span::styled(
+                "no options for this action — Tab: continue",
+                Style::new().dark_gray(),
+            ))
+            .block(rounded_styled(" Options ", Color::Cyan))
+            .alignment(Alignment::Center),
+            inner,
+        );
+        return;
+    }
+    let inner = centered(area, 70, 78);
+    f.render_widget(Clear, inner);
+    let items: Vec<ListItem> = defs
+        .iter()
+        .enumerate()
+        .map(|(i, d)| {
+            let (val, style) = match (&d.kind, k.flag_values.get(i)) {
+                (FlagKind::Toggle, Some(FlagValue::Bool(true))) => {
+                    ("on".to_string(), Style::new().light_green().bold())
+                }
+                (FlagKind::Toggle, _) => ("off".to_string(), Style::new().dark_gray()),
+                (_, Some(FlagValue::Text(x)) | Some(FlagValue::Choice(x))) => {
+                    (x.clone(), Style::new().light_green())
+                }
+                (_, Some(FlagValue::JsonPath(x))) => (
+                    format!("jsonpath={x}"),
+                    Style::new().light_green(),
+                ),
+                (_, Some(FlagValue::Bool(true))) => ("on".to_string(), Style::new().light_green()),
+                _ => ("(not set)".to_string(), Style::new().dark_gray()),
+            };
+            ListItem::new(vec![
+                Line::from(vec![
+                    Span::styled(format!("{:<12}", d.label), Style::new().bold().cyan()),
+                    Span::styled(val, style),
+                ]),
+                Line::from(Span::styled(format!("     {}", d.help), Style::new().dark_gray())),
+            ])
+        })
+        .collect();
+    let list = List::new(items)
+        .highlight_style(Style::new().reversed())
+        .highlight_symbol("▶ ")
+        .block(rounded_styled(
+            " Options — Enter: set · d: clear · Tab: continue ",
+            Color::Cyan,
+        ));
+    let mut state = ListState::default();
+    state.select(Some(k.flag_sel.min(defs.len() - 1)));
+    f.render_stateful_widget(list, inner, &mut state);
+}
+
+/// Choice picker for one flag row (e.g. the -o formats).
+fn draw_k_enum(f: &mut Frame, k: &KubectlState, i: usize, area: Rect) {
+    let Some(a) = k.action else { return };
+    let Some(def) = flags_for(a).get(i) else { return };
+    let FlagKind::Choice { values } = def.kind else {
+        return;
+    };
+    let inner = centered(area, 50, 60);
+    f.render_widget(Clear, inner);
+    let items: Vec<ListItem> = values
+        .iter()
+        .map(|v| {
+            let note = match *v {
+                JSONPATH_CHOICE => "opens the JSONPath helper",
+                CUSTOM_CHOICE => "type any format kubectl accepts",
+                _ => "",
+            };
+            let mut line = vec![Span::styled((*v).to_string(), Style::new().bold())];
+            if !note.is_empty() {
+                line.push(Span::styled(
+                    format!("   — {note}"),
+                    Style::new().dark_gray().italic(),
+                ));
+            }
+            ListItem::new(Line::from(line))
+        })
+        .collect();
+    let list = List::new(items)
+        .highlight_style(Style::new().reversed())
+        .block(rounded_styled(format!(" {} ", def.label), Color::Cyan));
+    let mut state = ListState::default();
+    state.select(Some(k.sub_sel.min(values.len().saturating_sub(1))));
+    f.render_stateful_widget(list, inner, &mut state);
+}
+
+/// JSONPath helper: cheat-sheet, insertable templates, and the expression
+/// input with a live cursor.
+fn draw_k_jsonpath(f: &mut Frame, k: &KubectlState, _i: usize, area: Rect) {
+    let cheat_len = JSONPATH_CHEATSHEET.len() as u16;
+    let w = 78u16.min(area.width.saturating_sub(2));
+    let h = (cheat_len + 16)
+        .min(area.height.saturating_sub(2))
+        .max(12);
+    let inner = centered_abs(area, w, h);
+    f.render_widget(Clear, inner);
+    let chunks = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Length(cheat_len),
+        Constraint::Length(1),
+        Constraint::Min(4),
+        Constraint::Length(1),
+        Constraint::Length(2),
+        Constraint::Length(1),
+    ])
+    .margin(1)
+    .split(inner);
+    f.render_widget(
+        Paragraph::new("").block(rounded_styled(
+            Line::from(vec![
+                Span::styled(" -o jsonpath='{…}' ", Style::new().bold()),
+                Span::styled("— pick or type an expression", Style::new().dark_gray()),
+            ]),
+            Color::LightMagenta,
+        )),
+        inner,
+    );
+
+    // cheat sheet
+    let cheat: Vec<Line> = JSONPATH_CHEATSHEET
+        .iter()
+        .map(|(syntax, meaning)| {
+            Line::from(vec![
+                Span::styled(format!("{:<24}", syntax), Style::new().fg(Color::LightCyan)),
+                Span::styled((*meaning).to_string(), Style::new().dark_gray()),
+            ])
+        })
+        .collect();
+    f.render_widget(Paragraph::new(cheat), chunks[1]);
+
+    // insertable templates
+    let items: Vec<ListItem> = JSONPATH_TEMPLATES
+        .iter()
+        .map(|(tag, purpose, expr)| {
+            ListItem::new(Line::from(vec![
+                Span::styled(format!("{:<5}", tag), Style::new().fg(Color::Yellow)),
+                Span::styled(format!("{:<34}", purpose), Style::new().dark_gray()),
+                Span::styled((*expr).to_string(), Style::new().fg(Color::LightGreen)),
+            ]))
+        })
+        .collect();
+    let list = List::new(items).highlight_style(Style::new().reversed());
+    let mut state = ListState::default();
+    state.select(Some(k.sub_sel.min(JSONPATH_TEMPLATES.len() - 1)));
+    f.render_widget(Paragraph::new(Span::styled("templates", Style::new().dark_gray())), chunks[2]);
+    f.render_stateful_widget(list, chunks[3], &mut state);
+
+    // expression input
+    let (before, at, after) = split_cursor(&k.input, k.cursor);
+    f.render_widget(
+        Paragraph::new(Line::from(vec![
+            Span::styled("expr ", Style::new().cyan()),
+            Span::raw(before),
+            Span::styled(at, Style::new().reversed()),
+            Span::raw(after),
+        ])),
+        chunks[5],
+    );
+    f.render_widget(
+        Paragraph::new(Span::styled(
+            "↑↓/Enter/t: insert · Tab: save · Esc: discard",
+            Style::new().dark_gray(),
+        )),
+        chunks[6],
+    );
+}
+
+/// Review: the context the command would run against, the highlighted
+/// command, and warnings about things kubectl would reject.
+fn draw_k_review(f: &mut Frame, app: &App, k: &KubectlState, area: Rect) {
+    let inner = centered(area, 84, 50);
+    f.render_widget(Clear, inner);
+    let warns = warnings(k);
+    let mut constraints = vec![Constraint::Length(1), Constraint::Length(1)];
+    if !warns.is_empty() {
+        constraints.push(Constraint::Length(warns.len() as u16));
+    }
+    constraints.push(Constraint::Min(3));
+    constraints.push(Constraint::Length(2));
+    let chunks = Layout::vertical(constraints).margin(1).split(inner);
+    let title = match k.action.map(|a| a.word()) {
+        Some(word) if !word.is_empty() => format!(" kubectl {word} — ready "),
+        _ => " kubectl — ready ".to_string(),
+    };
+    f.render_widget(
+        Paragraph::new("").block(rounded_styled(title, Color::LightCyan)),
+        inner,
+    );
+
+    // the context the command will run against (or why it can't be shown)
+    let ctx_line = if k.kubectl_missing {
+        Line::from(vec![
+            Span::styled("⚠ kubectl not found on PATH ", Style::new().fg(Color::Yellow)),
+            Span::styled(
+                "— the command can still be copied, but not run from here",
+                Style::new().dark_gray(),
+            ),
+        ])
+    } else {
+        match &k.context {
+            Some(name) if !name.is_empty() => Line::from(vec![
+                Span::styled("runs against context ", Style::new().dark_gray()),
+                Span::styled(name.clone(), Style::new().bold().light_green()),
+                Span::styled(
+                    "  · from your kubeconfig (kubectl config current-context)",
+                    Style::new().dark_gray(),
+                ),
+            ]),
+            _ => Line::from(Span::styled(
+                "context: unknown (no current context in the kubeconfig)",
+                Style::new().fg(Color::Yellow),
+            )),
+        }
+    };
+    f.render_widget(Paragraph::new(ctx_line), chunks[0]);
+
+    // the command itself, highlighted
+    let cmd = command_text(k).unwrap_or_default();
+    let mut cmd_chunk = 2;
+    if !warns.is_empty() {
+        let warn_lines: Vec<Line> = warns
+            .iter()
+            .map(|w| {
+                Line::from(Span::styled(format!("! {w}"), Style::new().fg(Color::Yellow)))
+            })
+            .collect();
+        f.render_widget(Paragraph::new(warn_lines), chunks[2]);
+        cmd_chunk = 3;
+    }
+    let mut spans = command_spans(&cmd);
+    spans.insert(0, Span::styled("$ ", Style::new().bold().green()));
+    f.render_widget(
+        Paragraph::new(Line::from(spans))
+            .wrap(Wrap { trim: false })
+            .scroll((k.review_scroll, 0)),
+        chunks[cmd_chunk],
+    );
+
+    // actions; the app message (✓ copied) also lands in the footer
+    let mut action_hint = Line::from(vec![
+        Span::styled("c", Style::new().bold().light_green()),
+        Span::styled("/Enter: copy to clipboard  ", Style::new().dark_gray()),
+        Span::styled("r", Style::new().bold().light_green()),
+        Span::styled(": run it here (on the context above)  ", Style::new().dark_gray()),
+        Span::styled("e", Style::new().bold().light_green()),
+        Span::styled(": edit options  ", Style::new().dark_gray()),
+        Span::styled("Esc", Style::new().bold().light_green()),
+        Span::styled(": back  ", Style::new().dark_gray()),
+        Span::styled("q", Style::new().bold().light_green()),
+        Span::styled(": menu", Style::new().dark_gray()),
+    ]);
+    if let Some(m) = &app.message {
+        action_hint = Line::from(Span::styled(format!("✓ {m}"), Style::new().fg(Color::Green)));
+    }
+    let last = chunks.len() - 1;
+    f.render_widget(Paragraph::new(action_hint), chunks[last]);
+}
+
+/// Tokenizes an assembled kubectl command for display: `kubectl` bold cyan,
+/// the action verb(s) bold yellow, flags magenta, `--` bold white, quoted
+/// values light green, everything else default. Quote-aware so a JSONPath
+/// expression containing spaces stays one token.
+fn command_spans(cmd: &str) -> Vec<Span<'static>> {
+    let mut words: Vec<String> = Vec::new();
+    let mut token = String::new();
+    let mut in_quote = false;
+    for c in cmd.chars() {
+        if c == '\'' {
+            in_quote = !in_quote;
+            token.push(c);
+        } else if c == ' ' && !in_quote {
+            if !token.is_empty() {
+                words.push(std::mem::take(&mut token));
+            }
+        } else {
+            token.push(c);
+        }
+    }
+    if !token.is_empty() {
+        words.push(token);
+    }
+    let first_after = words.get(1).cloned();
+    let mut spans = Vec::new();
+    for (ix, w) in words.iter().enumerate() {
+        if ix > 0 {
+            spans.push(Span::raw(" "));
+        }
+        let style = if ix == 0 {
+            Style::new().bold().cyan()
+        } else if ix == 1 {
+            Style::new().bold().yellow()
+        } else if ix == 2 && first_after.as_deref() == Some("rollout") {
+            Style::new().bold().yellow()
+        } else if w == "--" {
+            Style::new().bold().white()
+        } else if w.starts_with('-') {
+            Style::new().magenta()
+        } else if w.contains('\'') {
+            Style::new().fg(Color::LightGreen)
+        } else {
+            Style::new()
+        };
+        spans.push(Span::styled(w.clone(), style));
+    }
+    spans
 }
 
 // ------------------------------------------------------------------

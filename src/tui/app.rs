@@ -8,6 +8,7 @@ use serde_json::{json, Value as J};
 use std::collections::HashSet;
 
 use super::editors::{EditKind, EnumModal, ListModal, ListStage, Modal, TextModal};
+use super::kubectl::KubectlState;
 
 /// Address of a node inside the value tree.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -53,14 +54,16 @@ pub enum Screen {
     Browser,
     Generate,
     Done,
+    Kubectl,
 }
 
 /// One selectable row on a menu page: a section (top level, opens its kind
-/// list) or a bundled kind.
+/// list), a bundled kind, or the kubectl command builder.
 #[derive(Clone, Copy, Debug)]
 pub enum MenuEntry {
     Section(usize),
     Kind(usize),
+    Kubectl,
 }
 
 /// How the right-hand documentation area behaves, cycled with `v`.
@@ -145,6 +148,11 @@ pub struct App {
     /// open document picker (`s`): Some(selected index) — index runs over
     /// the staged documents plus the current one
     pub docs_sel: Option<usize>,
+    /// kubectl command builder, active while `Screen::Kubectl` is up
+    pub kubectl: Option<KubectlState>,
+    /// set when an external command took over the terminal: the loop must
+    /// `terminal.clear()` before the next draw
+    pub needs_clear: bool,
     pub quit: bool,
 }
 
@@ -175,6 +183,8 @@ impl App {
             render_text: String::new(),
             staged: Vec::new(),
             docs_sel: None,
+            kubectl: None,
+            needs_clear: false,
             quit: false,
         }
     }
@@ -714,6 +724,27 @@ impl App {
     pub fn open_generate(&mut self) {
         // every open document, queued ones first, joined with `---`
         let (preview, warnings) = emit::render_docs(&self.all_docs(), self.comments);
+        let default = self.default_manifest_path();
+        self.gen = Some(GenState {
+            cursor: default.len(),
+            path_input: default,
+            warnings,
+            preview,
+            scroll: 0,
+            error: None,
+        });
+        self.screen = Screen::Generate;
+    }
+
+    /// Default output path for the manifest: the imported file when editing
+    /// one, a shared file when documents are queued, otherwise
+    /// `<name>.yaml` or `<kind>.yaml`. Also the prefill for the kubectl
+    /// builder's `apply -f`.
+    pub fn default_manifest_path(&self) -> String {
+        if let Some(sp) = &self.source_path {
+            // editing an imported manifest: write back to it by default
+            return sp.clone();
+        }
         let name = value_at(
             &self.values,
             &[Seg::Key("metadata".into()), Seg::Key("name".into())],
@@ -726,25 +757,13 @@ impl App {
             .as_ref()
             .map(|c| c.kind.to_lowercase())
             .unwrap_or_default();
-        let default = if let Some(sp) = &self.source_path {
-            // editing an imported manifest: write back to it by default
-            sp.clone()
-        } else if !self.staged.is_empty() {
+        if !self.staged.is_empty() {
             "manifest.yaml".to_string()
         } else if name.is_empty() {
             format!("{kind}.yaml")
         } else {
             format!("{name}.yaml")
-        };
-        self.gen = Some(GenState {
-            cursor: default.len(),
-            path_input: default,
-            warnings,
-            preview,
-            scroll: 0,
-            error: None,
-        });
-        self.screen = Screen::Generate;
+        }
     }
 
     pub fn write_manifest(&mut self) {
@@ -1015,6 +1034,7 @@ impl App {
             }
             Screen::Generate => self.generate_key(key.code),
             Screen::Done => self.done_key(key.code),
+            Screen::Kubectl => self.kubectl_key(key.code),
         }
     }
 
@@ -1053,6 +1073,7 @@ impl App {
                         self.message = Some(e.to_string());
                     }
                 }
+                Some(MenuEntry::Kubectl) => self.open_kubectl(),
                 None => {}
             },
             _ => {}
@@ -1095,15 +1116,17 @@ impl App {
                     return;
                 }
                 // compute the selection while the filter is still active
-                if let Some(MenuEntry::Kind(i)) = self.menu_entries().into_iter().nth(self.menu_sel)
-                {
-                    self.menu_search = None;
-                    let key = crate::schema::BUNDLED[i].key;
-                    if let Err(e) = self.select_crd(key) {
-                        self.message = Some(e.to_string());
+                let entry = self.menu_entries().into_iter().nth(self.menu_sel);
+                self.menu_search = None;
+                match entry {
+                    Some(MenuEntry::Kind(i)) => {
+                        let key = crate::schema::BUNDLED[i].key;
+                        if let Err(e) = self.select_crd(key) {
+                            self.message = Some(e.to_string());
+                        }
                     }
-                } else {
-                    self.menu_search = None;
+                    Some(MenuEntry::Kubectl) => self.open_kubectl(),
+                    _ => {}
                 }
             }
             _ => {}
@@ -1113,9 +1136,10 @@ impl App {
     /// The rows selectable on the current menu page: sections at the top
     /// level, the section's kinds one level down; a search query replaces
     /// the list with matching kinds (all sections from the top page, just
-    /// this section inside one). Exact label matches rank first, so
-    /// "certificate" opens Certificate rather than a kind that merely
-    /// mentions certificates in its description.
+    /// this section inside one). The kubectl command builder rides along at
+    /// the top level and in searches for "kubectl" / "command". Exact label
+    /// matches rank first, so "certificate" opens Certificate rather than a
+    /// kind that merely mentions certificates in its description.
     pub fn menu_entries(&self) -> Vec<MenuEntry> {
         let q = self
             .menu_search
@@ -1130,6 +1154,22 @@ impl App {
                     || b.api_version.contains(q)
             })
         };
+        // the builder rides on the unfiltered top page and in searches that
+        // name it ("kubectl", "command", "builder"…), never on the plain
+        // kind list of one section
+        let kubectl_entry = |entries: &mut Vec<MenuEntry>, on_unfiltered: bool| {
+            let hit = match q.as_deref() {
+                None => on_unfiltered,
+                Some(q) => {
+                    q.is_empty()
+                        || "kubectl command builder".contains(q)
+                        || "interactively assemble kubectl commands".contains(q)
+                }
+            };
+            if hit {
+                entries.push(MenuEntry::Kubectl);
+            }
+        };
         // rank exact label matches ahead of substring ones, keeping the
         // registry order inside each group
         let exact_first = |mut ids: Vec<usize>| {
@@ -1140,21 +1180,33 @@ impl App {
         };
         match self.menu_section {
             None => match q {
-                None => (0..crate::schema::sections().len())
-                    .map(MenuEntry::Section)
-                    .collect(),
-                Some(_) => exact_first(
-                    (0..crate::schema::BUNDLED.len())
-                        .filter(|&i| matches(i))
-                        .collect(),
-                ),
+                None => {
+                    // the builder leads the top page: it would sit below
+                    // the fold after nine sections of three-line rows
+                    let mut entries: Vec<MenuEntry> = vec![MenuEntry::Kubectl];
+                    entries.extend((0..crate::schema::sections().len()).map(MenuEntry::Section));
+                    entries
+                }
+                Some(_) => {
+                    let mut entries = exact_first(
+                        (0..crate::schema::BUNDLED.len())
+                            .filter(|&i| matches(i))
+                            .collect(),
+                    );
+                    kubectl_entry(&mut entries, false);
+                    entries
+                }
             },
-            Some(s) => crate::schema::sections()
-                .get(s)
-                .map(|(_, items)| {
-                    exact_first(items.iter().copied().filter(|&i| matches(i)).collect())
-                })
-                .unwrap_or_default(),
+            Some(s) => {
+                let mut entries = crate::schema::sections()
+                    .get(s)
+                    .map(|(_, items)| {
+                        exact_first(items.iter().copied().filter(|&i| matches(i)).collect())
+                    })
+                    .unwrap_or_default();
+                kubectl_entry(&mut entries, false);
+                entries
+            }
         }
     }
 

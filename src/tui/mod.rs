@@ -1,8 +1,13 @@
 mod app;
 mod editors;
+mod kubectl;
 mod render;
 
 pub use app::{path_str, App, Seg};
+pub use kubectl::{
+    command_text, command_text_live, kinds_for, quote, warnings, FlagId, FlagValue, KubectlAction,
+    KubectlStage, KubectlState, ACTIONS, JSONPATH_TEMPLATES,
+};
 
 use anyhow::Result;
 use crossterm::{
@@ -57,6 +62,12 @@ fn run_inner(edit_file: Option<&std::path::Path>) -> Result<()> {
             if let Event::Key(key) = event::read()? {
                 app.on_key(key);
             }
+        }
+        // an external command (the kubectl builder's `r`) took over the
+        // terminal: force a full repaint so no shell output bleeds through
+        if app.needs_clear {
+            terminal.clear()?;
+            app.needs_clear = false;
         }
     }
 

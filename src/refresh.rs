@@ -1,8 +1,10 @@
 //! `crdforge refresh` — re-downloads the CRD schemas (the machine-readable
 //! documentation the tool parses) into a directory, covering every bundled
 //! source: CloudNativePG, the bank-vaults Vault operator, HashiCorp's Vault
-//! Secrets Operator, and the native Kubernetes OpenAPI spec (extracted
-//! per-kind by [`crate::native`]).
+//! Secrets Operator, the Kubernetes Gateway API, Capsule, KEDA, cert-manager,
+//! Argo CD (core kinds plus the operator and its satellite projects), Kyverno
+//! (policy, declarative-policy and report kinds), and the native Kubernetes
+//! OpenAPI spec (extracted per-kind by [`crate::native`]).
 
 use anyhow::{Context, Result};
 use std::fs;
@@ -63,6 +65,41 @@ const FILES: &[(&str, &str)] = &[
     ("https://raw.githubusercontent.com/cert-manager/cert-manager/master/deploy/crds/cert-manager.io_certificaterequests.yaml", "cert-manager.io_certificaterequests.yaml"),
     ("https://raw.githubusercontent.com/cert-manager/cert-manager/master/deploy/crds/acme.cert-manager.io_challenges.yaml", "acme.cert-manager.io_challenges.yaml"),
     ("https://raw.githubusercontent.com/cert-manager/cert-manager/master/deploy/crds/acme.cert-manager.io_orders.yaml", "acme.cert-manager.io_orders.yaml"),
+    // Argo CD — the core GitOps kinds from the argo-cd repo
+    ("https://raw.githubusercontent.com/argoproj/argo-cd/master/manifests/crds/application-crd.yaml", "argoproj.io_applications.yaml"),
+    ("https://raw.githubusercontent.com/argoproj/argo-cd/master/manifests/crds/applicationset-crd.yaml", "argoproj.io_applicationsets.yaml"),
+    ("https://raw.githubusercontent.com/argoproj/argo-cd/master/manifests/crds/appproject-crd.yaml", "argoproj.io_appprojects.yaml"),
+    // Argo CD operator and its satellite kinds (image updater, notifications)
+    ("https://raw.githubusercontent.com/argoproj-labs/argocd-operator/master/config/crd/bases/argoproj.io_argocds.yaml", "argoproj.io_argocds.yaml"),
+    ("https://raw.githubusercontent.com/argoproj-labs/argocd-operator/master/config/crd/bases/argoproj.io_argocdexports.yaml", "argoproj.io_argocdexports.yaml"),
+    ("https://raw.githubusercontent.com/argoproj-labs/argocd-operator/master/config/crd/bases/argoproj.io_namespacemanagements.yaml", "argoproj.io_namespacemanagements.yaml"),
+    ("https://raw.githubusercontent.com/argoproj-labs/argocd-operator/master/config/crd/bases/argoproj.io_notificationsconfigurations.yaml", "argoproj.io_notificationsconfigurations.yaml"),
+    ("https://raw.githubusercontent.com/argoproj-labs/argocd-operator/master/config/crd/bases/argocd-image-updater.argoproj.io_imageupdaters.yaml", "argocd-image-updater.argoproj.io_imageupdaters.yaml"),
+    // Kyverno — policy kinds (kyverno.io)
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/kyverno/kyverno.io_clusterpolicies.yaml", "kyverno.io_clusterpolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/kyverno/kyverno.io_policies.yaml", "kyverno.io_policies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/kyverno/kyverno.io_cleanuppolicies.yaml", "kyverno.io_cleanuppolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/kyverno/kyverno.io_clustercleanuppolicies.yaml", "kyverno.io_clustercleanuppolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/kyverno/kyverno.io_policyexceptions.yaml", "kyverno.io_policyexceptions.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/kyverno/kyverno.io_globalcontextentries.yaml", "kyverno.io_globalcontextentries.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/kyverno/kyverno.io_updaterequests.yaml", "kyverno.io_updaterequests.yaml"),
+    // Kyverno — the declarative policy API (policies.kyverno.io)
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policies.kyverno.io/policies.kyverno.io_validatingpolicies.yaml", "policies.kyverno.io_validatingpolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policies.kyverno.io/policies.kyverno.io_namespacedvalidatingpolicies.yaml", "policies.kyverno.io_namespacedvalidatingpolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policies.kyverno.io/policies.kyverno.io_mutatingpolicies.yaml", "policies.kyverno.io_mutatingpolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policies.kyverno.io/policies.kyverno.io_namespacedmutatingpolicies.yaml", "policies.kyverno.io_namespacedmutatingpolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policies.kyverno.io/policies.kyverno.io_generatingpolicies.yaml", "policies.kyverno.io_generatingpolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policies.kyverno.io/policies.kyverno.io_namespacedgeneratingpolicies.yaml", "policies.kyverno.io_namespacedgeneratingpolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policies.kyverno.io/policies.kyverno.io_deletingpolicies.yaml", "policies.kyverno.io_deletingpolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policies.kyverno.io/policies.kyverno.io_namespaceddeletingpolicies.yaml", "policies.kyverno.io_namespaceddeletingpolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policies.kyverno.io/policies.kyverno.io_imagevalidatingpolicies.yaml", "policies.kyverno.io_imagevalidatingpolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policies.kyverno.io/policies.kyverno.io_namespacedimagevalidatingpolicies.yaml", "policies.kyverno.io_namespacedimagevalidatingpolicies.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policies.kyverno.io/policies.kyverno.io_policyexceptions.yaml", "policies.kyverno.io_policyexceptions.yaml"),
+    // Kyverno — report objects (written by the engine, listed for reference)
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policyreport/wgpolicyk8s.io_policyreports.yaml", "wgpolicyk8s.io_policyreports.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/policyreport/wgpolicyk8s.io_clusterpolicyreports.yaml", "wgpolicyk8s.io_clusterpolicyreports.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/reports/reports.kyverno.io_ephemeralreports.yaml", "reports.kyverno.io_ephemeralreports.yaml"),
+    ("https://raw.githubusercontent.com/kyverno/kyverno/main/config/crds/reports/reports.kyverno.io_clusterephemeralreports.yaml", "reports.kyverno.io_clusterephemeralreports.yaml"),
 ];
 
 pub fn run(out: &Path) -> Result<()> {

@@ -13,7 +13,7 @@ Drives the release binary in a pty and asserts on the rendered screen:
  5. Generate writes the manifest with the block scalar, `immutable: false`,
     and the metadata name.
 
-Run:  python3 scripts/smoke_multiline.py
+Run:  python3 tests/smoke_multiline.py
 Exits 0 on success; on failure prints the last screen and exits 1.
 """
 

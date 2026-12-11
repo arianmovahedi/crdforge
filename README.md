@@ -7,9 +7,13 @@ from the published schemas.
 
 The startup menu is a two-level drill-down grouped by apiVersion: pick an
 ecosystem (**CloudNativePG**, **HashiCorp Vault**, **Native Kubernetes**,
-**Gateway API**, **Capsule**, **KEDA**, **cert-manager**), then the kind — or
+**Gateway API**, **Capsule**, **KEDA**, **cert-manager**, **ArgoCD**,
+**Kyverno**), then the kind — or
 press `/` on any menu page to search kinds by name, blurb or apiVersion and
-jump straight in (exact name matches rank first).
+jump straight in (exact name matches rank first). A dedicated **kubectl
+command builder** rides along on the menu: it assembles kubectl commands
+interactively, with a JSONPath helper, one-key clipboard copy and one-key
+run against your current context.
 
 ## Supported resources
 
@@ -57,6 +61,26 @@ jump straight in (exact name matches rank first).
 | `MutatingWebhookConfiguration` | admissionregistration.k8s.io/v1 | Registers mutating admission webhooks |
 | `ValidatingWebhookConfiguration` | admissionregistration.k8s.io/v1 | Registers validating admission webhooks |
 | `ValidatingAdmissionPolicy` | admissionregistration.k8s.io/v1 | Cluster-wide in-tree policy: CEL validations on admission requests |
+| `ResourceQuota` | v1 | Hard limits on aggregate resource consumption per namespace |
+| `PriorityClass` | scheduling.k8s.io/v1 | Maps a priority value to a class name for pod scheduling |
+| `IngressClass` | networking.k8s.io/v1 | The class of controller implementing an Ingress |
+| `RuntimeClass` | node.k8s.io/v1 | Selects the container runtime configuration for a pod |
+| `Service` | v1 | Stable virtual IP/DNS exposing a set of pods |
+| `Endpoints` | v1 | Legacy addresses backing a Service (superseded by EndpointSlice) |
+| `EndpointSlice` | discovery.k8s.io/v1 | Scalable list of network endpoints backing a Service |
+| `Lease` | coordination.k8s.io/v1 | Heartbeat/lock object for leader election and node lifecycle |
+| `APIService` | apiregistration.k8s.io/v1 | Registers an aggregated API server under a group/version |
+| `CSIDriver` | storage.k8s.io/v1 | Cluster-wide registration of a CSI driver and its capabilities |
+| `CSINode` | storage.k8s.io/v1 | Per-node CSI driver topology information |
+| `VolumeAttachment` | storage.k8s.io/v1 | Attaches a volume to a node via a CSI driver |
+| `HorizontalPodAutoscaler` | autoscaling/v2 | Automatically scales a workload from observed metrics |
+| `ResourceClaim` | resource.k8s.io/v1beta1 | A workload's request for devices from the driver-managed DRA pool |
+| `ResourceClaimTemplate` | resource.k8s.io/v1beta1 | Stamp for per-pod ResourceClaims in a workload |
+| `ResourceSlice` | resource.k8s.io/v1beta1 | Publishes a driver's device inventory to the scheduler |
+| `DeviceClass` | resource.k8s.io/v1beta1 | Admin-curated selection/overrides of device drivers a claim may use |
+| `StorageVersionMigration` | storagemigration.k8s.io/v1alpha1 | Drives migration of stored objects to the latest storage version |
+| `MutatingAdmissionPolicy` | admissionregistration.k8s.io/v1alpha1 | Cluster-wide CEL mutations on admission requests (alpha, in-tree) |
+| `MutatingAdmissionPolicyBinding` | admissionregistration.k8s.io/v1alpha1 | Binds a MutatingAdmissionPolicy to matching resources (alpha) |
 | **Gateway API** | | |
 | `GatewayClass` | gateway.networking.k8s.io/v1 | The class of controller implementing a Gateway |
 | `Gateway` | gateway.networking.k8s.io/v1 | An instance of a traffic-routing infrastructure |
@@ -90,6 +114,38 @@ jump straight in (exact name matches rank first).
 | `CertificateRequest` | cert-manager.io/v1 | The resource sent to an Issuer to obtain a signed certificate |
 | `Challenge` | acme.cert-manager.io/v1 | Resolves an ACME challenge authorization for a domain |
 | `Order` | acme.cert-manager.io/v1 | Tracks an ACME order and its challenges for a certificate |
+| **ArgoCD** | | |
+| `Application` | argoproj.io/v1alpha1 | GitOps deployment of an app from a source repo into a destination |
+| `ApplicationSet` | argoproj.io/v1alpha1 | Template generating Applications across a matrix of parameters |
+| `AppProject` | argoproj.io/v1alpha1 | Logical grouping of Applications: repos, clusters and RBAC |
+| `ArgoCD` | argoproj.io/v1beta1 | Argo CD server installation managed by the argocd-operator |
+| `ArgoCDExport` | argoproj.io/v1alpha1 | Backup export of an ArgoCD custom resource |
+| `NamespaceManagement` | argoproj.io/v1beta1 | Operator-managed namespace for an Application destination |
+| `NotificationsConfiguration` | argoproj.io/v1alpha1 | Notification templates and triggers for the notifications controller |
+| `ImageUpdater` | argocd-image-updater.argoproj.io/v1alpha1 | Argo CD image-updater controller configuration |
+| **Kyverno** | | |
+| `ClusterPolicy` | kyverno.io/v1 | Cluster-wide validating/mutating/generating policy rule set |
+| `Policy` | kyverno.io/v1 | Namespaced validating/mutating/generating policy rule set |
+| `CleanupPolicy` | kyverno.io/v2 | Namespaced scheduled deletion of matching resources |
+| `ClusterCleanupPolicy` | kyverno.io/v2 | Cluster-wide scheduled deletion of matching resources |
+| `PolicyException` | kyverno.io/v2 | Exempts matching resources from named policies |
+| `GlobalContextEntry` | kyverno.io/v2beta1 | Cluster-wide external data (API call or image registry) for rules |
+| `UpdateRequest` | kyverno.io/v2 | Internal object tracking generate/mutate rule application |
+| `ValidatingPolicy` | policies.kyverno.io/v1beta1 | CEL validating admission rule (declarative policy API) |
+| `NamespacedValidatingPolicy` | policies.kyverno.io/v1beta1 | Namespaced CEL validating admission rule |
+| `MutatingPolicy` | policies.kyverno.io/v1beta1 | CEL mutating admission rule (declarative policy API) |
+| `NamespacedMutatingPolicy` | policies.kyverno.io/v1beta1 | Namespaced CEL mutating admission rule |
+| `GeneratingPolicy` | policies.kyverno.io/v1beta1 | CEL rule that generates companion resources |
+| `NamespacedGeneratingPolicy` | policies.kyverno.io/v1beta1 | Namespaced CEL rule that generates companion resources |
+| `DeletingPolicy` | policies.kyverno.io/v1beta1 | CEL rule that deletes matching resources |
+| `NamespacedDeletingPolicy` | policies.kyverno.io/v1beta1 | Namespaced CEL rule that deletes matching resources |
+| `ImageValidatingPolicy` | policies.kyverno.io/v1beta1 | CEL rule verifying container images (attestations, signatures) |
+| `NamespacedImageValidatingPolicy` | policies.kyverno.io/v1beta1 | Namespaced CEL rule verifying container images |
+| `PolicyException` | policies.kyverno.io/v1beta1 | Exempts resources from policies (declarative policy API) |
+| `PolicyReport` | wgpolicyk8s.io/v1alpha2 | Per-namespace policy compliance results (wgpolicyk8s.io) |
+| `ClusterPolicyReport` | wgpolicyk8s.io/v1alpha2 | Cluster-wide policy compliance results (wgpolicyk8s.io) |
+| `EphemeralReport` | reports.kyverno.io/v1 | Short-lived results of one policy evaluation |
+| `ClusterEphemeralReport` | reports.kyverno.io/v1 | Cluster-wide short-lived results of one policy evaluation |
 
 The `ValidatingAdmissionPolicy` gets dedicated CEL support: its `expression`
 / `messageExpression` fields open a CEL editor with syntax highlighting, the
@@ -99,7 +155,8 @@ appears in the documentation pane while a CEL field is selected.
 
 All schemas are bundled into the binary — the tool works fully offline. Two
 documentation sources feed it: the CRD OpenAPI schemas published by the
-operators (CNPG, Vault, Gateway API, Capsule), and, for the native kinds,
+operators (CNPG, Vault, Gateway API, Capsule, KEDA, cert-manager, Argo CD,
+Kyverno), and, for the native kinds,
 the Kubernetes OpenAPI spec (`swagger.json`), which is extracted per-kind
 with every `$ref` inlined (see `src/native.rs`). The parser follows each
 CRD's `storage: true` version, so kinds like Capsule's `Tenant` correctly
@@ -110,7 +167,8 @@ show types, structure and defaults; everything else is fully documented.
 ## How it works
 
 1. **Pick a resource kind** from the sectioned startup menu (CloudNativePG /
-   HashiCorp Vault / Native Kubernetes / Gateway API / Capsule), or point the
+   HashiCorp Vault / Native Kubernetes / Gateway API / Capsule / KEDA /
+   cert-manager / ArgoCD / Kyverno), or point the
    tool at an existing
    manifest (`crdforge edit my-db.yaml`) to edit what you already have.
 2. **Browse the spec as a tree** — every directive is expandable, and the
@@ -174,6 +232,51 @@ input becomes a scrollable block:
   multi-line strings, re-edit in block mode, and are written back as block
   scalars.
 
+## kubectl command builder
+
+The menu also carries a **kubectl command builder** (search `kubectl` or
+pick it from the section list): instead of remembering flags, it asks what
+you want to do, one question at a time, and assembles the exact command —
+visible, copyable, and runnable.
+
+1. **Action** — get, describe, logs, exec, apply, delete, edit, top,
+   port-forward, scale, rollout status/restart/history, patch, or a free
+   `custom` tail.
+2. **Kind and name** — static kind lists per action (with an `other…`
+   free-text row for anything else), then the resource name. Empty names
+   are allowed exactly where kubectl lists everything.
+3. **Flags** — a per-action table (`-n`, `-o`, `-l`, `--watch`,
+   `--sort-by`, `-c`, `-f` with `--dry-run`, `--replicas`, `-p` +
+   `--type`, positional ports for port-forward…). Toggles flip with
+   `Enter`, text and choice values open editors; `-A` suppresses `-n`.
+   `apply` prefills `-f` with the manifest path you're already editing.
+4. **exec** gets one more stage: the command that lands after `--`
+   (`|` starts a multi-line block). Words stay separate argv elements, so
+   `ls /data` runs `ls` — a quoted `sh -c '…'` payload stays one argument.
+5. **Review** — the highlighted command, plus:
+
+   - the **context it would run against**, straight from
+     `kubectl config current-context`;
+   - warnings for things kubectl would reject (delete with no name and no
+     `--all`, exec with no command, port-forward with no ports, scale with
+     no `--replicas`, apply with no `-f`…);
+   - `c`/`Enter` **copies** the command to the clipboard (pbcopy →
+     xclip → xsel), `r` **runs** it in your shell against that context —
+     the TUI suspends, the command runs with your terminal attached
+     (interactive `exec -it` included), and Enter returns; `e` jumps back
+     to the flags, `q` returns to the menu.
+
+**JSONPath helper.** Setting `-o` offers `jsonpath…`, which opens a helper
+overlay: a cheat-sheet (`..x` recursion, `[*]`, `[?(@.k=="v")]` filters,
+`{range .items[*]}…{end}` loops, `{"\t"}` tab literals) and ten insertable
+templates — pod IP, name+IP table, restart counts, container images, node
+conditions, requests/limits. `Enter`/`t` inserts the selected expression at
+the cursor, the input stays fully editable, and the assembled command
+emits `-o jsonpath='{…}'` with proper shell quoting.
+
+Every input shows a dim live preview of the command so far, and `Esc`
+always walks back one stage.
+
 ## Build
 
 ```bash
@@ -233,7 +336,10 @@ re-extracts each registered native kind from it. Adding a CRD is a registry
 entry in `src/schema/mod.rs` plus a file in `src/bundled/`; adding a native
 kind is an entry in `src/native.rs`'s `NATIVE` list. New apiVersion prefixes
 appear as their own menu sections via `schema::section`, and each section
-carries its own accent color in the TUI.
+carries its own accent color in the TUI. (Kinds from the file-based
+component-config APIs — `apiserver.config.k8s.io/v1` and friends — are not
+in the OpenAPI spec: they are never REST-served, so there is nothing to
+extract; the registered native kinds are exactly what the spec publishes.)
 
 ## Layout
 
@@ -241,9 +347,11 @@ carries its own accent color in the TUI.
 src/schema/   CRD OpenAPI → directive tree parser + bundled CNPG/Vault schemas
 src/native.rs native-kind extraction from the Kubernetes OpenAPI spec (swagger.json)
 src/import.rs matches an existing manifest to a bundled schema for editing
-src/tui/      ratatui sectioned menu, tree browser, search, field editors, renderer
+src/tui/      ratatui sectioned menu, tree browser, search, field editors,
+              kubectl command builder, renderer
 src/emit.rs   YAML writer with optional documentation comments and block scalars
-tests/        parser, emitter, importer, native extraction and validation tests
+tests/        parser, emitter, importer, native extraction and validation tests ·
+              kubectl_test.rs — command assembly, quoting and warnings ·
+              smoke_multiline.py — pty-driven smoke test of the editors
 examples/     sample.rs (dump a demo manifest) · tree.rs (row layout per kind)
-scripts/      smoke_multiline.py — pty-driven smoke test of the editors
 ```
