@@ -302,6 +302,7 @@ cargo build --release
 | `d` | delete an array item |
 | `c` | toggle documentation comments in the generated manifest |
 | `v` | cycle the right-hand pane: help → live render → hover popup → off |
+| `f` | toggle layout: full terminal ↔ centered boxes (menu, wizard; `f` still types in inputs) |
 | `Tab` | focus the render pane (in render mode) to scroll it; `Tab`/`Esc` back |
 | `o` | queue the current document and start another one in the same session |
 | `s` | switch between open documents (works in the tree and at the menu) |

@@ -1471,6 +1471,23 @@ impl App {
     /// Keys of the kubectl builder screen.
     pub fn kubectl_key(&mut self, code: KeyCode) {
         let Some(mut k) = self.kubectl.take() else { return };
+        // `f` toggles the layout — except in stages where it must type into
+        // the input (kind, name, exec command, flag values, JSONPath)
+        let text_stage = matches!(
+            k.stage,
+            KubectlStage::KindOther
+                | KubectlStage::Name
+                | KubectlStage::Exec
+                | KubectlStage::Extra
+                | KubectlStage::Custom
+                | KubectlStage::FlagValue(_)
+                | KubectlStage::JsonPath(_)
+        );
+        if code == KeyCode::Char('f') && !text_stage {
+            self.toggle_wide();
+            self.kubectl = Some(k);
+            return;
+        }
         match k.on_key(code) {
             KOutcome::None => {
                 self.kubectl = Some(k);

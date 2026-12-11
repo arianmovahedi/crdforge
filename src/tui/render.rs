@@ -157,7 +157,7 @@ fn draw_docs_picker(f: &mut Frame, app: &App) {
 
 fn draw_menu(f: &mut Frame, app: &App) {
     let area = f.area();
-    let inner = centered(area, 74, 78);
+    let inner = shell(app.wide, area, 74, 78);
     f.render_widget(Clear, inner);
 
     let in_section = app.menu_section.is_some();
@@ -296,7 +296,7 @@ fn draw_menu(f: &mut Frame, app: &App) {
     } else if in_section {
         "↑↓ select · Enter confirm · Esc back · / search this section · q quit"
     } else {
-        "↑↓ select · Enter open · / search all kinds · q quit"
+        "↑↓ select · Enter open · / search all kinds · f layout · q quit"
     };
     // transient feedback (load errors, picker hints) outranks the hint line
     // and clears itself after a few seconds / the next key press
@@ -856,19 +856,20 @@ fn draw_kubectl(f: &mut Frame, app: &App) {
     ]);
     f.render_widget(Paragraph::new(header), rows[0]);
 
+    let wide = app.wide;
     match k.stage {
-        KubectlStage::Action => draw_k_action(f, k, rows[1]),
-        KubectlStage::Kind => draw_k_kind(f, k, rows[1]),
+        KubectlStage::Action => draw_k_action(f, k, wide, rows[1]),
+        KubectlStage::Kind => draw_k_kind(f, k, wide, rows[1]),
         KubectlStage::KindOther | KubectlStage::Name | KubectlStage::Exec => {
-            draw_k_text(f, k, rows[1])
+            draw_k_text(f, k, wide, rows[1])
         }
         KubectlStage::Extra | KubectlStage::Custom | KubectlStage::FlagValue(_) => {
-            draw_k_text(f, k, rows[1])
+            draw_k_text(f, k, wide, rows[1])
         }
-        KubectlStage::Flags => draw_k_flags(f, k, rows[1]),
-        KubectlStage::FlagEnum(i) => draw_k_enum(f, k, i, rows[1]),
-        KubectlStage::JsonPath(i) => draw_k_jsonpath(f, k, i, rows[1]),
-        KubectlStage::Review => draw_k_review(f, app, k, rows[1]),
+        KubectlStage::Flags => draw_k_flags(f, k, wide, rows[1]),
+        KubectlStage::FlagEnum(i) => draw_k_enum(f, k, i, wide, rows[1]),
+        KubectlStage::JsonPath(i) => draw_k_jsonpath(f, k, i, wide, rows[1]),
+        KubectlStage::Review => draw_k_review(f, app, k, wide, rows[1]),
     }
 
     // footer: stage error, then the app message (copy ✓), then the hint
@@ -912,8 +913,8 @@ fn kubectl_progress(k: &KubectlState) -> (usize, usize, &'static str) {
 }
 
 /// The action picker: one line per action, blurb to the right.
-fn draw_k_action(f: &mut Frame, k: &KubectlState, area: Rect) {
-    let inner = centered(area, 64, 72);
+fn draw_k_action(f: &mut Frame, k: &KubectlState, wide: bool, area: Rect) {
+    let inner = shell(wide, area, 64, 72);
     f.render_widget(Clear, inner);
     let items: Vec<ListItem> = ACTIONS
         .iter()
@@ -934,10 +935,10 @@ fn draw_k_action(f: &mut Frame, k: &KubectlState, area: Rect) {
 }
 
 /// The resource-kind picker; `other…` switches to free-text entry.
-fn draw_k_kind(f: &mut Frame, k: &KubectlState, area: Rect) {
+fn draw_k_kind(f: &mut Frame, k: &KubectlState, wide: bool, area: Rect) {
     let Some(a) = k.action else { return };
     let kinds = kinds_for(a);
-    let inner = centered(area, 54, 64);
+    let inner = shell(wide, area, 54, 64);
     f.render_widget(Clear, inner);
     let items: Vec<ListItem> = kinds
         .iter()
@@ -966,7 +967,7 @@ fn draw_k_kind(f: &mut Frame, k: &KubectlState, area: Rect) {
 
 /// Free-text stages (kind / name / exec command / extra args / custom tail /
 /// a flag's value): a live preview of the command above the input.
-fn draw_k_text(f: &mut Frame, k: &KubectlState, area: Rect) {
+fn draw_k_text(f: &mut Frame, k: &KubectlState, wide: bool, area: Rect) {
     let flag_title = |k: &KubectlState| -> Option<String> {
         let i = match k.stage {
             KubectlStage::FlagValue(i) => i,
@@ -999,7 +1000,13 @@ fn draw_k_text(f: &mut Frame, k: &KubectlState, area: Rect) {
         1
     };
     let show = vlines.min(10);
-    let w = 72u16.min(area.width.saturating_sub(2));
+    // full layout stretches the input box to the terminal width; height
+    // stays content-driven either way
+    let w = if wide {
+        area.width
+    } else {
+        72u16.min(area.width.saturating_sub(2))
+    };
     let h = (5 + show).min(area.height.saturating_sub(2));
     let r = centered_abs(area, w, h);
     f.render_widget(Clear, r);
@@ -1073,12 +1080,12 @@ fn draw_k_text(f: &mut Frame, k: &KubectlState, area: Rect) {
 }
 
 /// The flag list: label + live value on one line, help below it.
-fn draw_k_flags(f: &mut Frame, k: &KubectlState, area: Rect) {
+fn draw_k_flags(f: &mut Frame, k: &KubectlState, wide: bool, area: Rect) {
     let Some(a) = k.action else { return };
     let defs = flags_for(a);
     if defs.is_empty() {
         // apply/custom carry no flags: the stage is a pass-through
-        let inner = centered(area, 50, 10);
+        let inner = shell(wide, area, 50, 10);
         f.render_widget(Clear, inner);
         f.render_widget(
             Paragraph::new(Span::styled(
@@ -1091,7 +1098,7 @@ fn draw_k_flags(f: &mut Frame, k: &KubectlState, area: Rect) {
         );
         return;
     }
-    let inner = centered(area, 70, 78);
+    let inner = shell(wide, area, 70, 78);
     f.render_widget(Clear, inner);
     let items: Vec<ListItem> = defs
         .iter()
@@ -1134,13 +1141,13 @@ fn draw_k_flags(f: &mut Frame, k: &KubectlState, area: Rect) {
 }
 
 /// Choice picker for one flag row (e.g. the -o formats).
-fn draw_k_enum(f: &mut Frame, k: &KubectlState, i: usize, area: Rect) {
+fn draw_k_enum(f: &mut Frame, k: &KubectlState, i: usize, wide: bool, area: Rect) {
     let Some(a) = k.action else { return };
     let Some(def) = flags_for(a).get(i) else { return };
     let FlagKind::Choice { values } = def.kind else {
         return;
     };
-    let inner = centered(area, 50, 60);
+    let inner = shell(wide, area, 50, 60);
     f.render_widget(Clear, inner);
     let items: Vec<ListItem> = values
         .iter()
@@ -1170,9 +1177,13 @@ fn draw_k_enum(f: &mut Frame, k: &KubectlState, i: usize, area: Rect) {
 
 /// JSONPath helper: cheat-sheet, insertable templates, and the expression
 /// input with a live cursor.
-fn draw_k_jsonpath(f: &mut Frame, k: &KubectlState, _i: usize, area: Rect) {
+fn draw_k_jsonpath(f: &mut Frame, k: &KubectlState, _i: usize, wide: bool, area: Rect) {
     let cheat_len = JSONPATH_CHEATSHEET.len() as u16;
-    let w = 78u16.min(area.width.saturating_sub(2));
+    let w = if wide {
+        area.width
+    } else {
+        78u16.min(area.width.saturating_sub(2))
+    };
     let h = (cheat_len + 16)
         .min(area.height.saturating_sub(2))
         .max(12);
@@ -1251,8 +1262,8 @@ fn draw_k_jsonpath(f: &mut Frame, k: &KubectlState, _i: usize, area: Rect) {
 
 /// Review: the context the command would run against, the highlighted
 /// command, and warnings about things kubectl would reject.
-fn draw_k_review(f: &mut Frame, app: &App, k: &KubectlState, area: Rect) {
-    let inner = centered(area, 84, 50);
+fn draw_k_review(f: &mut Frame, app: &App, k: &KubectlState, wide: bool, area: Rect) {
+    let inner = shell(wide, area, 84, 50);
     f.render_widget(Clear, inner);
     let warns = warnings(k);
     let mut constraints = vec![Constraint::Length(1), Constraint::Length(1)];
@@ -1684,6 +1695,17 @@ fn centered_abs(area: Rect, w: u16, h: u16) -> Rect {
         y: area.y + (area.height.saturating_sub(h)) / 2,
         width: w,
         height: h,
+    }
+}
+
+/// Primary-screen container (menu pages, wizard pickers, review): full
+/// layout uses the whole frame, centered layout keeps the compact window.
+/// Editor modals and small overlays stay centered either way.
+fn shell(wide: bool, area: Rect, pct_w: u16, pct_h: u16) -> Rect {
+    if wide {
+        area
+    } else {
+        centered(area, pct_w, pct_h)
     }
 }
 

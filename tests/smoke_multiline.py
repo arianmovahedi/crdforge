@@ -60,9 +60,14 @@ class Grid:
         self.reverse = False
         self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
         self.csi = re.compile(r"\x1b\[([0-9;?<>=]*)([A-Za-z@`])")
+        # a CSI sequence split across read() chunks, waiting for its tail
+        self.tail = ""
 
     def feed(self, data: bytes):
         text = self.decoder.decode(data)
+        if self.tail:
+            text = self.tail + text
+            self.tail = ""
         i = 0
         n = len(text)
         while i < n:
@@ -73,9 +78,13 @@ class Grid:
                     self._csi(m.group(1), m.group(2))
                     i = m.end()
                     continue
-                # two-byte escape (charset selection and friends): skip
-                i += 2
-                continue
+                if i + 1 < n and text[i + 1] != "[":
+                    # two-byte escape (charset selection and friends): skip
+                    i += 2
+                    continue
+                # `ESC [` with no final byte yet — the sequence is split
+                # across chunk boundaries; keep it for the next feed()
+                break
             if ch == "\r":
                 self.x = 0
             elif ch == "\n":
@@ -85,6 +94,7 @@ class Grid:
             else:
                 self._put(ch)
             i += 1
+        self.tail = text[i:]
 
     def _put(self, ch):
         if 0 <= self.y < self.rows and 0 <= self.x < self.cols:

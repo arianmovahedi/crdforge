@@ -161,6 +161,9 @@ pub struct App {
     /// set when an external command took over the terminal: the loop must
     /// `terminal.clear()` before the next draw
     pub needs_clear: bool,
+    /// layout: true = the primary screens (menu, kubectl wizard) span the
+    /// whole terminal; false = compact centered windows. Toggled with `f`.
+    pub wide: bool,
     pub quit: bool,
 }
 
@@ -194,6 +197,7 @@ impl App {
             docs_sel: None,
             kubectl: None,
             needs_clear: false,
+            wide: true,
             quit: false,
         }
     }
@@ -1042,6 +1046,19 @@ impl App {
         }
     }
 
+    /// Toggles the layout between filling the whole terminal and the compact
+    /// centered windows (menu pages and the kubectl wizard). The macOS
+    /// window itself is the terminal's to control — this key decides what
+    /// the app does with whatever size it is given.
+    pub fn toggle_wide(&mut self) {
+        self.wide = !self.wide;
+        self.say(if self.wide {
+            "layout: full terminal — screens span the whole window (f: centered)"
+        } else {
+            "layout: centered — compact boxes (f: full terminal)"
+        });
+    }
+
     pub fn on_key(&mut self, key: KeyEvent) {
         if key.kind != KeyEventKind::Press {
             return;
@@ -1093,6 +1110,7 @@ impl App {
             KeyCode::Down => self.menu_sel = (self.menu_sel + 1) % n,
             KeyCode::Char('/') => self.menu_search = Some(String::new()),
             KeyCode::Char('s') => self.open_docs_picker(),
+            KeyCode::Char('f') => self.toggle_wide(),
             KeyCode::Enter => match self.menu_entries().into_iter().nth(self.menu_sel) {
                 Some(MenuEntry::Section(s)) => {
                     self.menu_section = Some(s);
@@ -1268,6 +1286,7 @@ impl App {
             KeyCode::Char('d') => self.delete_selected_item(),
             KeyCode::Char('o') => self.stage_current(),
             KeyCode::Char('s') => self.open_docs_picker(),
+            KeyCode::Char('f') => self.toggle_wide(),
             KeyCode::Char('/') => {
                 self.message = None;
                 self.search = Some((String::new(), 0));
@@ -1309,6 +1328,7 @@ impl App {
         match code {
             KeyCode::Char('q') => self.quit = true,
             KeyCode::Char('g') => self.open_generate(),
+            KeyCode::Char('f') => self.toggle_wide(),
             KeyCode::Tab | KeyCode::Esc => self.render_focus = false,
             KeyCode::Up => self.render_scroll = self.render_scroll.saturating_sub(1),
             KeyCode::Down => self.render_scroll = self.render_scroll.saturating_add(1),

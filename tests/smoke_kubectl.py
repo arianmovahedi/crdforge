@@ -14,8 +14,12 @@ Drives the release binary in a pty and asserts on the rendered screen:
     `kubectl get pods web-0 -o jsonpath='{.status.podIP}'`.
  4. Browser keys g/o/v on a real kind: g opens the generate screen, Esc
     returns, v cycles the pane modes, o queues the document and returns to
-    the menu, and the new native kinds are reachable via search
+    the menu; footer feedback never lingers (any key dismisses it, and it
+    expires on its own), and the new native kinds are reachable via search
     (`resourceclaim` opens ResourceClaim).
+ 5. Layout toggle `f`: menu and wizard fill the terminal by default; `f`
+    centers them; `f` again restores — and `f` still types inside the
+    wizard's text inputs.
 
 Run:  python3 tests/smoke_kubectl.py
 Exits 0 on success; on failure prints the last screen and exits 1.
@@ -186,6 +190,38 @@ def run_steps(tui):
           "feedback expires on its own, hint line returns")
     tui.send("o")
     check(tui, tui.grid.has_text("choose an ecosystem"), "o queues the document, returns to the menu")
+
+    # ---------------------------------------------------- layout toggle (f)
+    print("[7] layout toggle f: full terminal / centered")
+
+    def box_left():
+        for line in tui.grid.text_lines():
+            s = line.rstrip()
+            if "╭" in s:
+                return s.index("╭")
+        return -1
+
+    check(tui, box_left() == 0, "menu fills the terminal by default (box at col 0)")
+    tui.send("f")
+    check(tui, box_left() >= 8, "f centers the menu box")
+    tui.send("f")
+    check(tui, box_left() == 0, "f toggles back to full width")
+    # the wizard honors the toggle, and f must still type in text inputs
+    tui.send("/")
+    tui.send("kubectl")
+    tui.send(ENTER)
+    check(tui, box_left() == 0, "wizard fills the terminal in full mode")
+    tui.send("f")
+    check(tui, box_left() >= 8, "f centers the wizard")
+    tui.send("f")
+    check(tui, box_left() == 0, "f toggles the wizard back to full width")
+    tui.send(ENTER)              # get → kind picker
+    tui.send(ENTER)              # pods → name stage
+    tui.send("fanout")           # types f… must land in the input, not toggle
+    check(tui, tui.grid.has_text("fanout"), "f types into text inputs")
+    tui.send(ESC)                # name → kind
+    tui.send(ESC)                # kind → action
+    tui.send("q")                # wizard → menu
 
     if FAILURES:
         print(f"\nSMOKE FAILED ({len(FAILURES)}): {', '.join(FAILURES)}")
